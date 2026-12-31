@@ -1,0 +1,12 @@
+ENTREGA
+
+1. Rama feat/inject-premium, commits convencionales, uno por fase.
+2. Código completo, sin TODOs.
+3. Resumen de archivos creados y modificados por fase.
+4. Tabla A–F con prueba, resultado y evidencia.
+5. Salida literal de las siete puertas, incluidos los fallos corregidos.
+6. Sección "decisiones": una línea por ambigüedad y cómo la resolviste.
+7. Sección "pendiente y frágil": selectores no verificados y tabla de snfDiag().
+
+No vale: "debería funcionar", capturas de otro proyecto, tabla sin ejecutar, entregar
+sin assembleRelease.

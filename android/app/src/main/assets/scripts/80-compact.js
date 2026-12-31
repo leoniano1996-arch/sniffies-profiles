@@ -1,0 +1,25 @@
+// ==UserScript==
+// @name         Modo compacto
+// @summary      Reduce el alto de las filas de chat.
+// @description  Activa la clase snf-compact en <html>, que reduce padding y avatar de las filas. Usa SNF.onTick y el ajuste compact. Depende de Núcleo.
+// @version      1.3.8
+// ==/UserScript==
+(function () {
+  'use strict';
+  var SNF = window.SNF;
+  if (!SNF) return;
+  function mount() {
+    if (document.getElementById('snf-compact-toggle') || !document.getElementById('snf-panel')) return;
+    var section = SNF.addPanelSection('Vista');
+    var t = SNF.addPanelToggle('compact', 'Modo compacto', true);
+    t.id = 'snf-compact-toggle';
+    section.appendChild(t);
+  }
+  SNF.onTick(function () {
+    mount();
+    var on = SNF.settings.get('compact', true) !== false;
+    if (document.documentElement.classList.contains('snf-compact') !== on) {
+      document.documentElement.classList.toggle('snf-compact', on);
+    }
+  });
+})();

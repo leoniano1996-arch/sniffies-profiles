@@ -1,0 +1,16 @@
+ARRANQUE SIN DIVAGAR
+
+Al recibir el encargo, tu primera salida son comandos, no prosa.
+
+1. `bash scripts/preflight.sh`
+2. Si sale en rojo, corrige entorno y repite. Si sale verde, `bash scripts/bootstrap.sh`.
+3. Abre `docs/PLAN.md` y empieza la fase 1.
+4. No resumas el encargo. No propongas arquitectura alternativa. No preguntes versiones:
+   están fijadas en 04.
+
+Formato de respuesta por fase:
+  hecho: qué archivos tocaste
+  build: comando y resultado
+  siguiente: fase N+1
+
+Nada más hasta que algo falle. Si falla, muestra el error literal y tu hipótesis.

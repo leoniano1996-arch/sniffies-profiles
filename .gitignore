@@ -1,0 +1,56 @@
+# Secrets and local signing / secretos y firma local
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+keystore/
+keystore.properties
+keystore-credentials.txt
+*credentials*
+signing.properties
+.env
+.env.*
+local.properties
+*.local.js
+cookies*.txt
+cookies*.json
+
+# Android / Gradle build output
+*.iml
+.gradle/
+.kotlin/
+build/
+out/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.idsig
+*.dex
+*.class
+*.log
+
+# Downloaded site code and test data
+selectors/
+harness/
+fixtures/
+*.har
+
+# Unlicensed imported script
+android/app/src/main/assets/scripts/imported/full-suite.user.js
+
+# IDE and OS
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+node_modules/
+__pycache__/
+.sniffies_db/
+deno.lock

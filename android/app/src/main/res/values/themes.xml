@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.SnfProfiles" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">#4b84e6</item>
+        <item name="colorPrimaryDark">#07101e</item>
+        <item name="colorAccent">#4b84e6</item>
+        <item name="colorSurface">#0f1e35</item>
+        <item name="android:windowBackground">#07101e</item>
+        <item name="android:statusBarColor">#07101e</item>
+        <item name="android:navigationBarColor">#07101e</item>
+        <item name="alertDialogTheme">@style/SnfDialog</item>
+        <item name="popupMenuStyle">@style/SnfPopup</item>
+        <item name="android:fontFamily">sans-serif</item>
+    </style>
+
+    <style name="SnfDialog" parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog">
+        <item name="android:background">@drawable/bg_dialog</item>
+        <item name="colorSurface">#0f1e35</item>
+        <item name="android:textColorPrimary">#d4d9e4</item>
+        <item name="android:textColorSecondary">#aebcd0</item>
+        <item name="colorPrimary">#4b84e6</item>
+        <item name="buttonBarPositiveButtonStyle">@style/SnfDialogButton</item>
+        <item name="buttonBarNegativeButtonStyle">@style/SnfDialogButton</item>
+        <item name="buttonBarNeutralButtonStyle">@style/SnfDialogButton</item>
+        <item name="materialAlertDialogTitleTextStyle">@style/SnfDialogTitle</item>
+    </style>
+
+    <style name="SnfDialogTitle" parent="MaterialAlertDialog.MaterialComponents.Title.Text">
+        <item name="android:textColor">#ffffff</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+
+    <style name="SnfDialogButton" parent="Widget.MaterialComponents.Button.TextButton.Dialog">
+        <item name="android:textColor">#4b84e6</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+
+    <style name="SnfPopup" parent="Widget.MaterialComponents.PopupMenu">
+        <item name="android:popupBackground">@drawable/bg_dialog</item>
+    </style>
+</resources>

@@ -1,0 +1,31 @@
+FUNCIONES
+
+Todas de cliente, todas toggleables en snf.settings.v1, todas por defecto en true
+salvo los filtros, que arrancan vacíos.
+
+1 pins ★ + order CSS + cabecera "★ Fijados"; datos en snf.pins.v1 con scope global
+2 notas en pins[id].note, visibles como title de fila
+3 ads: ocultar bloques de anuncio
+4 upsell: × en diálogos que digan plus/upgrade/premium/suscri y no pasen de 900 chars
+5 zoom: setter de window.maplibregl en document-start, envolver value.Map con
+  Reflect.construct, guardar __snfOrigMax, aplicar setMaxZoom(24), restaurar al apagar
+6 hideChatted: hooks fetch y WebSocket, guarda window.__SNF_NET__, tope 600 en
+  snf.chats.v1
+7 filter: exclusión oculta, inclusión resalta con anillo, separador comas, mínimo 2
+  chars por token
+8 blacklist: pulsación larga de 550 ms en la ★, guarda en snf.black.v1
+9 compact: clase snf-compact en documentElement
+10 lanzador flotante según 02
+11 copiar, pegar y reset
+
+Implementación:
+- Un solo pipeline apply(): applyClean, applyZoom, decorate, applyFilter,
+  updateZoomState.
+- Idempotencia: window.__SNF__, documentElement.dataset.snfReady, ui() sin duplicar.
+- Todos los hooks con try/catch.
+- Sin SnfBridge, localStorage.
+
+Diagnóstico: window.snfDiag() devuelve conteo por selector, filas, pines, mapas,
+esquina, bridge y versión. El panel muestra si el zoom enganchó y ofrece reintentar.
+
+Fuera de alcance, y al README: invisible, quién te vio, viajar, chat ilimitado.

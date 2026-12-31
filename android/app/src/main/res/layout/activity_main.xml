@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Raíz FrameLayout: la barra nativa arriba y un botón flotante nativo siempre visible
+     encima del WebView para cambiar de sesión sin depender de la página. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#07101e">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:id="@+id/profileBar"
+            android:layout_width="match_parent"
+            android:layout_height="36dp"
+            android:background="#07101e"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="4dp"
+            android:paddingEnd="2dp">
+
+            <Button
+                android:id="@+id/btnSessions"
+                android:layout_width="0dp"
+                android:layout_height="32dp"
+                android:layout_weight="1"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:background="@drawable/bg_session_btn"
+                android:ellipsize="end"
+                android:gravity="center_vertical|start"
+                android:maxLines="1"
+                android:paddingStart="10dp"
+                android:paddingEnd="8dp"
+                android:paddingTop="0dp"
+                android:paddingBottom="0dp"
+                android:textAllCaps="false"
+                android:textColor="#ffffff"
+                android:textSize="13sp" />
+
+            <Spinner
+                android:id="@+id/spinner"
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/btnScript"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="32dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:paddingTop="0dp"
+                android:paddingBottom="0dp"
+                android:textAllCaps="false"
+                android:textColor="#ffffff"
+                android:textSize="13sp"
+                android:text="Script" />
+
+            <Button
+                android:id="@+id/btnMore"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="36dp"
+                android:layout_height="32dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:padding="0dp"
+                android:textColor="#ffffff"
+                android:textSize="18sp"
+                android:contentDescription="Más acciones"
+                android:text="⋮" />
+
+            <Button android:id="@+id/btnAdd" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
+            <Button android:id="@+id/btnDel" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
+            <Button android:id="@+id/btnReload" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:id="@+id/container"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/btnBarHandle"
+        android:layout_width="48dp"
+        android:layout_height="24dp"
+        android:layout_gravity="top|center_horizontal"
+        android:background="@drawable/bg_session_btn"
+        android:gravity="center"
+        android:text="▾"
+        android:textColor="#d4d9e4"
+        android:textSize="12sp"
+        android:visibility="gone"
+        android:contentDescription="Mostrar barra" />
+    
+</FrameLayout>

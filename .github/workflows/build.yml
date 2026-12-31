@@ -1,0 +1,44 @@
+name: build
+
+on:
+  push:
+    branches: [main, "feat/**"]
+  pull_request:
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - name: Wrapper
+        working-directory: android
+        run: gradle wrapper --gradle-version 8.9
+      - name: Compilar debug
+        working-directory: android
+        run: ./gradlew :app:assembleDebug --stacktrace
+      - name: Compilar release
+        working-directory: android
+        run: ./gradlew :app:assembleRelease --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: android/app/build/outputs/apk/**/*.apk
+
+  script:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v1
+        with:
+          deno-version: v1.x
+      - run: deno task lint
+      - run: deno task check:userscript
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: node --check android/app/src/main/assets/userscript.js

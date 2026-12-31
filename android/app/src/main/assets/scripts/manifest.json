@@ -1,0 +1,139 @@
+{
+  "version": "1.3.8",
+  "scripts": [
+    {
+      "id": "core",
+      "file": "00-core.js",
+      "name": "Núcleo",
+      "order": 0,
+      "enabled": true,
+      "core": true
+    },
+    {
+      "id": "api",
+      "file": "05-api.js",
+      "name": "API compartida",
+      "order": 5,
+      "enabled": true
+    },
+    {
+      "id": "pins",
+      "file": "10-pins.js",
+      "name": "Fijados y notas",
+      "order": 10,
+      "enabled": true
+    },
+    {
+      "id": "ads",
+      "file": "20-ads.js",
+      "name": "Anuncios",
+      "order": 20,
+      "enabled": true
+    },
+    {
+      "id": "plus",
+      "file": "30-plus.js",
+      "name": "Avisos de Plus",
+      "order": 30,
+      "enabled": true
+    },
+    {
+      "id": "zoom",
+      "file": "40-zoom.js",
+      "name": "Zoom del mapa",
+      "order": 40,
+      "enabled": true
+    },
+    {
+      "id": "chatted",
+      "file": "50-chatted.js",
+      "name": "Ocultar chateados",
+      "order": 50,
+      "enabled": true
+    },
+    {
+      "id": "filter",
+      "file": "60-filter.js",
+      "name": "Filtro de texto",
+      "order": 60,
+      "enabled": true
+    },
+    {
+      "id": "blacklist",
+      "file": "70-blacklist.js",
+      "name": "Lista negra",
+      "order": 70,
+      "enabled": true
+    },
+    {
+      "id": "compact",
+      "file": "80-compact.js",
+      "name": "Modo compacto",
+      "order": 80,
+      "enabled": true
+    },
+    {
+      "id": "filterbar",
+      "file": "85-filterbar.js",
+      "name": "Barra de filtros",
+      "order": 85,
+      "enabled": true
+    },
+    {
+      "id": "favorites",
+      "file": "90-favorites.js",
+      "name": "Favoritos",
+      "order": 90,
+      "enabled": true
+    },
+    {
+      "id": "nearby",
+      "file": "91-nearby.js",
+      "name": "Perfiles cercanos",
+      "order": 91,
+      "enabled": true
+    },
+    {
+      "id": "inbox",
+      "file": "92-inbox.js",
+      "name": "Bandeja rápida",
+      "order": 92,
+      "enabled": true
+    },
+    {
+      "id": "tools",
+      "file": "95-tools.js",
+      "name": "Copiar, pegar y reset",
+      "order": 95,
+      "enabled": true
+    },
+    {
+      "id": "archive",
+      "file": "96-archive.js",
+      "name": "Archivo de chats",
+      "order": 96,
+      "enabled": true
+    },
+    {
+      "id": "history",
+      "file": "97-history.js",
+      "name": "Historial",
+      "order": 97,
+      "enabled": true
+    },
+    {
+      "id": "locations",
+      "file": "98-locations.js",
+      "name": "Ubicaciones",
+      "order": 98,
+      "enabled": true
+    },
+    {
+      "id": "photo",
+      "file": "99-photo-visibility.js",
+      "name": "Foto en el chat",
+      "order": 99,
+      "enabled": true
+    }
+  ]
+}

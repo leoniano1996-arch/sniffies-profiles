@@ -1,0 +1,15 @@
+PROMPTS PARA GROK · orden obligatorio
+
+Amplía a docs/PROMPT_GROK.md. No es opcional.
+
+  01-REGLAS-DURAS.txt        marco y prohibiciones
+  02-UI-ESQUINA.txt          botón flotante
+  03-FUNCIONES-PLUS.txt      las 11 funciones
+  04-INTEGRACION-REPO.txt    parche, dependencias, orden de WebView
+  05-VERIFICACION.txt        build y pruebas A–F
+  06-SALIDA-ESPERADA.txt     formato de entrega
+  07-ANTI-EXCUSAS.txt        negativas y su respuesta
+  08-ARRANQUE-SIN-ANALISIS.txt  cómo empezar sin divagar
+
+Si dos archivos chocan, manda el número más bajo. Si algo no está especificado, elige
+lo más simple que compile y anótalo.

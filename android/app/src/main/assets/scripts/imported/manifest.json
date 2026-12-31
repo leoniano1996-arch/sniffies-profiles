@@ -1,0 +1,16 @@
+{
+  "scripts": [
+    {
+      "id": "import-native-spacing",
+      "file": "native-spacing.user.js",
+      "enabled": true,
+      "note": "Importado. Sin botón flotante: se abre desde «Tweaks» en el panel del logo."
+    },
+    {
+      "id": "import-detector",
+      "file": "detector.user.js",
+      "enabled": true,
+      "note": "Importado. Sin botón flotante: se ejecuta desde «Detectar medios» en el panel del logo."
+    }
+  ]
+}

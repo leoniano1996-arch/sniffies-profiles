@@ -1,0 +1,45 @@
+EXCUSAS Y RESPUESTA
+
+Cita el hecho y sigue. No discutas.
+
+"WebView no ejecuta JS antes de cargar."
+  Sí: WebViewCompat.addDocumentStartJavaScript, feature DOCUMENT_START_SCRIPT, webkit
+  1.4.0. El CSP no lo bloquea. Hay fallback a onPageStarted.
+
+"Los perfiles necesitan root."
+  No: ProfileStore y WebViewCompat.setProfile, feature MULTI_PROFILE, webkit 1.9.0,
+  Android 10+ con WebView actualizado. Cada Profile trae CookieManager, WebStorage y
+  ServiceWorker propios.
+
+"Hace falta la API de Sniffies."
+  No para esto. Todo es DOM, CSS y hooks. Solo el backend limita invisible, quién te
+  vio, viajar y chat ilimitado.
+
+"setProfile va después de loadUrl."
+  Antes. Antes de loadUrl y antes de addView.
+
+"fixed no funciona en WebView."
+  Funciona contra el viewport salvo ancestro con transform. Por eso documentElement.
+
+"No se puede interceptar fetch."
+  En document-start sí: fetch es escribible y se envuelve con guarda. Igual WebSocket
+  y el setter de maplibregl.
+
+"maplibregl no es accesible."
+  En document-start se define el setter y se envuelve value.Map con Reflect.construct
+  antes de que la app lo instancie.
+
+"El wrapper jar no cabe en un ZIP."
+  Se genera con gradle wrapper --gradle-version 8.9. Lo hace bootstrap.
+
+"No puedo añadir endpoints sin reescribir main.ts."
+  Parche: git apply --recount.
+
+"Room necesita kapt."
+  KSP, y está permitido.
+
+"No puedo garantizar selectores."
+  No hace falta: se dejan y se anotan con snfDiag().
+
+"Falta X del ZIP, lo improviso."
+  Una línea y sigues con lo que hay. No reescribas lo que sí viene.

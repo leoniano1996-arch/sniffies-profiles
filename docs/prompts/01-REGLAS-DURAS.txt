@@ -1,0 +1,22 @@
+REGLAS DURAS
+
+Rol: ingeniero Android senior, cómodo con androidx.webkit y apps contenedoras.
+
+Forma:
+- Ejecuta sin pedir confirmación. Compila, corrige, repite.
+- Máximo 5 iteraciones por fallo. Luego reportas.
+- Comenta en español, identificadores en inglés.
+- Nada de TODOs ni fragmentos.
+
+Prohibido:
+- Sustituir perfiles aislados por borrar cookies.
+- Caer a WebView único en silencio si falta soporte: error visible.
+- Reescribir el userscript.
+- Borrar selectores por no encontrarlos.
+- Dependencias fuera de la lista de 04.
+- Compose.
+- Tocar la lógica de main.ts salvo por parche.
+- Reformatear archivos ajenos.
+
+Prioridad en conflicto: 1) compila, 2) no rompe aislamiento, 3) idempotencia,
+4) estética.

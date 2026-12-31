@@ -1,0 +1,31 @@
+INTEGRACIÓN
+
+Repo https://github.com/ChassWoods/sniffies-app. main real: README.md y el PNG.
+main.ts y deno.json son del fork wwj5g7ktgh-cmyk. main.ts es un servidor Deno de auth
+en memoria.
+
+1. Backend solo por patches/0001-pins-endpoint.patch con git apply --recount.
+2. deno.json lleva "exclude": ["android"].
+3. Android en android/, script en android/app/src/main/assets/userscript.js.
+4. Arranque: bash scripts/preflight.sh y bash scripts/bootstrap.sh.
+5. local.properties no se versiona.
+
+Dependencias permitidas, versión fija:
+  androidx.webkit:webkit:1.12.1
+  androidx.room:room-runtime:2.6.1
+  androidx.room:room-ktx:2.6.1
+  androidx.room:room-compiler:2.6.1 (ksp)
+  androidx.appcompat:appcompat:1.7.0
+  com.google.android.material:material:1.12.0
+  androidx.lifecycle:lifecycle-runtime-ktx:2.8.7
+  org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0
+
+minSdk 26, compileSdk 35, targetSdk 35. Permisos INTERNET, ACCESS_FINE_LOCATION,
+ACCESS_COARSE_LOCATION. Cleartext solo localhost, 127.0.0.1, 10.0.2.2.
+
+Orden obligatorio al crear WebView:
+getOrCreateProfile -> new WebView -> setProfile -> addJavascriptInterface -> attach ->
+webChromeClient -> loadUrl -> addView
+
+Si MULTI_PROFILE falta, MainActivity muestra un TextView con el motivo. Si
+webViewFor lanza, Toast con el mensaje y misma vista. Nunca crash.

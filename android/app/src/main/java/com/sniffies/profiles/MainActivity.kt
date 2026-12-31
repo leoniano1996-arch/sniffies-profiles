@@ -1,0 +1,491 @@
+package com.sniffies.profiles
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
+import android.text.InputType
+import android.view.ViewGroup
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import android.webkit.WebView
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import com.sniffies.profiles.databinding.ActivityMainBinding
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivityMainBinding
+    private lateinit var sessions: SessionStore
+    private lateinit var pins: PinStore
+    private lateinit var factory: SessionWebViewFactory
+    private lateinit var uploads: UploadController
+
+    private val list = mutableListOf<Session>()
+    private var current: Session? = null
+
+
+    private val fileChooser =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            uploads.onChooserResult(result.resultCode, result.data)
+        }
+
+    private val runtimePerms =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+            uploads.onRuntimePermissions(granted)
+        }
+
+    private val geoPermission =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+        applySystemBarInsets()
+        enterImmersive()
+        setupBarCollapse()
+        setBarCollapsed(true)
+
+        uploads = UploadController(this)
+        uploads.launchChooser = { intent -> fileChooser.launch(intent) }
+        uploads.requestPermissions = { perms -> runtimePerms.launch(perms) }
+        sessions = SessionStore(this)
+        pins = PinStore(AppDb.get(this).kv())
+        factory = SessionWebViewFactory(
+            context = this,
+            store = pins,
+            apiBaseProvider = { sessions.apiBase },
+            tokenProvider = { id -> sessions.byId(id)?.apiToken },
+            uploads = uploads
+        )
+
+        LiveSessions.factory = factory
+        LiveSessions.sessions = { sessions.all() }
+        askLocation()
+        loadProfiles()
+
+        binding.spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                list.getOrNull(position)?.let { show(it) }
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+
+        binding.btnSessions.setOnClickListener { showSessionsDialog() }
+        binding.btnSessions.setOnLongClickListener { showSessionsDialog(); true }
+        binding.btnMore.setOnClickListener { showMoreMenu(it) }
+
+        binding.btnAdd.setOnClickListener { createProfile() }
+        binding.btnAdd.setOnLongClickListener { editServer(); true }
+        binding.btnDel.setOnClickListener { confirmDelete() }
+        binding.btnReload.setOnClickListener { current?.let { factory.reinject(it) } }
+        binding.btnScript.setOnClickListener { openScriptEditor() }
+        binding.btnScript.setOnLongClickListener { toggleScript(); true }
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                val web = binding.container.getChildAt(0) as? WebView
+                if (web == null) { finish(); return }
+                web.evaluateJavascript("(function(){try{return window.__SNF_CLOSE_TOP__?window.__SNF_CLOSE_TOP__():'0';}catch(e){return '0';}})()") { raw ->
+                    val closed = raw?.trim()?.trim('"') == "1"
+                    if (!closed) {
+                        if (web.canGoBack()) web.goBack() else finish()
+                    }
+                }
+            }
+        })
+    }
+
+    private fun loadProfiles() {
+        list.clear()
+        list.addAll(sessions.all())
+        if (list.isEmpty()) list.add(sessions.create("Perfil 1"))
+
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, list.map { it.label })
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        binding.spinner.adapter = adapter
+        show(list.first())
+    }
+
+    private fun refreshSpinner() {
+        @Suppress("UNCHECKED_CAST")
+        val adapter = binding.spinner.adapter as ArrayAdapter<String>
+        adapter.clear()
+        adapter.addAll(list.map { it.label })
+        adapter.notifyDataSetChanged()
+        binding.spinner.setSelection(list.indexOfFirst { it.id == current?.id }.coerceAtLeast(0))
+    }
+
+    private fun show(session: Session) {
+        current = session
+        binding.container.removeAllViews()
+
+        if (!factory.isSupported()) {
+            showUnsupported()
+            return
+        }
+
+        val web = try {
+            factory.webViewFor(session)
+        } catch (t: Throwable) {
+            Toast.makeText(this, "No se pudo crear el perfil: ${t.message}", Toast.LENGTH_LONG).show()
+            showUnsupported()
+            return
+        }
+
+        (web.parent as? ViewGroup)?.removeView(web)
+        LiveSessions.current = web
+        binding.container.addView(
+            web,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        )
+        binding.btnScript.alpha = if (session.scriptEnabled) 1f else 0.4f
+        updateSessionsLabel()
+    }
+
+    private fun updateSessionsLabel() {
+        val label = current?.label ?: getString(R.string.sessions_title)
+        binding.btnSessions.text = "☰  $label  ▾"
+    }
+
+    /** Android 15+ (targetSdk 35) dibuja bajo la barra de estado: aplicamos los insets a mano. */
+    private fun applySystemBarInsets() {
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            binding.profileBar.setPadding(bars.left, bars.top, bars.right, 0)
+            v.setPadding(0, 0, 0, ime.bottom)
+            insets
+        }
+        ViewCompat.requestApplyInsets(binding.root)
+    }
+
+    private fun enterImmersive() {
+        val controller = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.systemBars())
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) enterImmersive()
+    }
+
+    private fun setupBarCollapse() {
+        binding.btnBarHandle.setOnClickListener { setBarCollapsed(false) }
+        binding.btnMore.setOnLongClickListener { setBarCollapsed(true); true }
+    }
+
+    private fun setBarCollapsed(collapsed: Boolean) {
+        val land = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        binding.profileBar.layoutParams = binding.profileBar.layoutParams.apply { height = ((if (land) 28 else 36) * resources.displayMetrics.density).toInt() }
+        binding.profileBar.visibility = if (collapsed) android.view.View.GONE else android.view.View.VISIBLE
+        binding.btnBarHandle.visibility = if (collapsed) android.view.View.VISIBLE else android.view.View.GONE
+    }
+
+    private fun pageScale(): Int =
+        getSharedPreferences("ui", MODE_PRIVATE).getInt("pageScale", 85)
+
+    private fun applyPageScale() {
+        val scale = pageScale()
+        LiveSessions.currentWeb()?.evaluateJavascript(scaleScript(this), null)
+        LiveSessions.currentWeb()?.reload()
+    }
+
+    private fun chooseScale() {
+        val labels = arrayOf("75%", "80%", "85%", "90%", "100%")
+        val values = intArrayOf(75, 80, 85, 90, 100)
+        val checked = values.indexOf(pageScale()).coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle("Escala de la página")
+            .setSingleChoiceItems(labels, checked) { dialog, which ->
+                getSharedPreferences("ui", MODE_PRIVATE).edit().putInt("pageScale", values[which]).apply()
+                applyPageScale()
+                dialog.dismiss()
+            }
+            .setNegativeButton("Cerrar", null)
+            .show()
+    }
+
+    private fun showMoreMenu(anchor: android.view.View) {
+        val menu = android.widget.PopupMenu(this, anchor)
+        menu.menu.add(0, 1, 0, "＋ Nueva sesión")
+        menu.menu.add(0, 2, 1, "× Borrar sesión")
+        menu.menu.add(0, 3, 2, "Recargar")
+        menu.menu.add(0, 4, 3, "Favoritos")
+        menu.menu.add(0, 5, 4, "Diagnóstico")
+        menu.menu.add(0, 6, 5, "Servidor")
+        menu.menu.add(0, 7, 6, "Escala de la página")
+        menu.menu.add(0, 8, 7, "Ocultar barra")
+        menu.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                1 -> createProfile()
+                2 -> confirmDelete()
+                3 -> current?.let { factory.reinject(it) }
+                4 -> showFavorites()
+                5 -> startActivity(Intent(this, DiagActivity::class.java))
+                6 -> editServer()
+                7 -> chooseScale()
+                8 -> setBarCollapsed(true)
+            }
+            true
+        }
+        menu.show()
+    }
+
+    private fun showSessionsDialog() {
+        list.clear()
+        list.addAll(sessions.all())
+        if (list.isEmpty()) list.add(sessions.create("Perfil 1"))
+        val currentId = current?.id
+        val labels = list.map { s ->
+            val mark = if (s.id == currentId) "●  " else "○  "
+            mark + s.label + if (s.scriptEnabled) "" else "  (JS off)"
+        }.toTypedArray()
+
+        AlertDialog.Builder(this)
+            .setTitle(R.string.sessions_title)
+            .setItems(labels) { _, which ->
+                list.getOrNull(which)?.let { showSessionActions(it) }
+            }
+            .setPositiveButton("＋ Nueva sesión") { _, _ -> createProfile() }
+            .setNeutralButton("♥ / Diagnóstico") { _, _ ->
+                AlertDialog.Builder(this)
+                    .setItems(arrayOf("♥ Favoritos", "Diagnóstico")) { _, which ->
+                        if (which == 0) showFavorites() else startActivity(Intent(this, DiagActivity::class.java))
+                    }
+                    .show()
+            }
+            .setNegativeButton("Cerrar", null)
+            .show()
+    }
+
+    private fun showSessionActions(session: Session) {
+        val isCurrent = session.id == current?.id
+        val options = mutableListOf<String>()
+        if (!isCurrent) options.add("Cambiar a esta sesión")
+        options.add("Renombrar")
+        options.add("Borrar")
+        AlertDialog.Builder(this)
+            .setTitle(session.label + if (isCurrent) " (actual)" else "")
+            .setItems(options.toTypedArray()) { _, which ->
+                when (options[which]) {
+                    "Cambiar a esta sesión" -> switchTo(session)
+                    "Renombrar" -> renameSession(session)
+                    "Borrar" -> confirmDelete(session)
+                }
+            }
+            .setNegativeButton(if (isCurrent) "Cerrar" else "Cambiar a esta sesión") { _, _ ->
+                if (!isCurrent) switchTo(session)
+            }
+            .show()
+    }
+
+    private fun switchTo(session: Session) {
+        val fresh = sessions.byId(session.id) ?: session
+        show(fresh)
+        Toast.makeText(this, "Sesión: ${fresh.label}", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun renameSession(session: Session) {
+        val input = EditText(this).apply {
+            hint = getString(R.string.profile_name)
+            setText(session.label)
+            setSelection(text.length)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Renombrar sesión")
+            .setView(input)
+            .setPositiveButton("Guardar") { _, _ ->
+                val label = input.text?.toString()?.trim()?.takeIf { it.isNotBlank() } ?: return@setPositiveButton
+                val base = sessions.byId(session.id) ?: session
+                val updated = base.copy(label = label)
+                sessions.update(updated)
+                val idx = list.indexOfFirst { it.id == updated.id }
+                if (idx >= 0) list[idx] = updated
+                if (current?.id == updated.id) current = updated
+                updateSessionsLabel()
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun showUnsupported() {
+        val tv = TextView(this).apply {
+            text = getString(R.string.unsupported_webview)
+            setPadding(48, 64, 48, 48)
+        }
+        binding.container.addView(
+            tv,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+    }
+
+    private fun createProfile() {
+        val input = EditText(this).apply {
+            hint = getString(R.string.profile_name)
+            setText("Perfil ${list.size + 1}")
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.new_profile)
+            .setView(input)
+            .setPositiveButton("Crear") { _, _ ->
+                val label = input.text?.toString()?.takeIf { it.isNotBlank() } ?: "Perfil"
+                val session = sessions.create(label)
+                list.clear()
+                list.addAll(sessions.all())
+                refreshSpinner()
+                show(session)
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun confirmDelete(target: Session? = current) {
+        val session = target ?: return
+        if (list.size == 1) {
+            Toast.makeText(this, "Deja al menos un perfil", Toast.LENGTH_SHORT).show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.delete_profile)
+            .setMessage("Se borran cookies y sesión de «${session.label}». Los pines se conservan.")
+            .setPositiveButton("Borrar") { _, _ ->
+                val wasCurrent = current?.id == session.id
+                if (wasCurrent) binding.container.removeAllViews()
+                factory.destroy(session)
+                sessions.delete(session.id)
+                list.clear()
+                list.addAll(sessions.all())
+                if (wasCurrent) {
+                    list.firstOrNull()?.let { show(it) }
+                } else {
+                    current?.let { c -> sessions.byId(c.id) }?.let { current = it }
+                    updateSessionsLabel()
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun showFavorites() {
+        val raw = pins.get(SnfBridge.GLOBAL, "snf.favorites.v1")
+        val items = mutableListOf<Pair<String, String>>()
+        runCatching {
+            val o = org.json.JSONObject(raw ?: "{}")
+            val keys = o.keys()
+            while (keys.hasNext()) {
+                val id = keys.next()
+                val f = o.optJSONObject(id)
+                val name = f?.optString("n")?.takeIf { it.isNotBlank() } ?: id.take(6)
+                items.add(id to name)
+            }
+        }
+        if (items.isEmpty()) {
+            Toast.makeText(this, "Sin favoritos", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val labels = items.map { "♥  " + it.second }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Favoritos")
+            .setItems(labels) { _, which ->
+                val id = items[which].first
+                val web = binding.container.getChildAt(0) as? WebView
+                web?.loadUrl("https://sniffies.com/profile/" + id)
+            }
+            .setNegativeButton("Cerrar", null)
+            .show()
+    }
+
+    private fun openScriptEditor() {
+        startActivity(Intent(this, ScriptEditorActivity::class.java))
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Los cambios del gestor se aplican en caliente. Si se pidió recargar, se recarga sin recrear.
+        if (::factory.isInitialized && ScriptStore.consumeReload(this)) {
+            factory.reloadAll()
+        }
+    }
+
+    private fun toggleScript() {
+        val session = current ?: return
+        val updated = session.copy(scriptEnabled = !session.scriptEnabled)
+        sessions.update(updated)
+        val idx = list.indexOfFirst { it.id == updated.id }
+        if (idx >= 0) list[idx] = updated
+        current = updated
+        binding.btnScript.alpha = if (updated.scriptEnabled) 1f else 0.4f
+        Toast.makeText(
+            this,
+            if (updated.scriptEnabled) "Script activo al recargar" else "Script desactivado al recargar",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    private fun editServer() {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(48, 24, 48, 0)
+        }
+        val url = EditText(this).apply {
+            hint = getString(R.string.server_hint)
+            inputType = InputType.TYPE_TEXT_VARIATION_URI
+            setText(sessions.apiBase ?: "")
+        }
+        val token = EditText(this).apply {
+            hint = getString(R.string.token_hint)
+            setText(current?.apiToken ?: "")
+        }
+        box.addView(url)
+        box.addView(token)
+
+        AlertDialog.Builder(this)
+            .setTitle(R.string.server)
+            .setView(box)
+            .setPositiveButton("Guardar") { _, _ ->
+                sessions.apiBase = url.text?.toString()?.trim()?.takeIf { it.isNotBlank() }
+                current?.let { s ->
+                    val updated = s.copy(apiToken = token.text?.toString()?.trim()?.takeIf { it.isNotBlank() })
+                    sessions.update(updated)
+                    val idx = list.indexOfFirst { it.id == updated.id }
+                    if (idx >= 0) list[idx] = updated
+                    current = updated
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun askLocation() {
+        val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
+        if (fine != PackageManager.PERMISSION_GRANTED) {
+            geoPermission.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+        }
+    }
+}

@@ -1,0 +1,29 @@
+VERIFICACIÓN
+
+Puertas, en orden, todas deben pasar:
+
+  bash scripts/preflight.sh
+  deno task lint
+  deno task check:userscript
+  node --check android/app/src/main/assets/userscript.js
+  ./gradlew :app:compileDebugKotlin
+  ./gradlew :app:assembleDebug
+  ./gradlew :app:assembleRelease
+
+Atajo: bash scripts/verify.sh (debe imprimir VERDE).
+
+Pruebas A–F con captura y resultado real:
+
+A persistencia: A logueado, B con otra cuenta, fijar en A, matar, reabrir. Ambas
+  sesiones y el pin siguen.
+B inyección global: ★ en cada fila de A y B; fijar en A sube al bloque; en B se ve
+  atenuado como de otro perfil.
+C interruptores: cada uno activa y desactiva su función, incluido zoom (getMaxZoom
+  vuelve al original) y el aviso de "sin enganchar" cuando no hay mapa.
+D idempotencia: onPageStarted y onPageFinished seguidos: un ★ por fila, un lanzador.
+E botón: esquina, arrastre, imán, rotación, resize, reinicio.
+F aislamiento: document.cookie distinto en A y B.
+
+Extra: `snfDiag()` en consola devuelve tabla de selectores. Se adjunta en el informe.
+
+Ninguna prueba vale "porque debería".

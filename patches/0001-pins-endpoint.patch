@@ -1,0 +1,344 @@
+# Rutas /api/pins + exclude de deno.json. Aplicar con: git apply --recount
+diff --git a/deno.json b/deno.json
+new file mode 100644
+--- /dev/null
++++ b/deno.json
+@@ -0,0 +1,12 @@
++{
++  "exclude": ["android"],
++  "tasks": {
++    "dev": "deno run --unstable --allow-all --watch main.ts",
++    "start": "deno run --unstable --allow-all main.ts",
++    "lint": "deno lint",
++    "fmt": "deno fmt",
++    "check:userscript": "deno check android/app/src/main/assets/userscript.js"
++  },
++  "imports": {
++    "std/": "https://deno.land/std@0.208.0/"
++  }
++}
+diff --git a/main.ts b/main.ts
+new file mode 100644
+--- /dev/null
++++ b/main.ts
+@@ -0,0 +1,1 @@
++#!/usr/bin/env -S deno run --unstable --allow-all
++
++import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
++import { readLineSync } from "https://deno.land/std@0.208.0/io/mod.ts";
++
++// ==============================================================================
++// CONFIGURATION & STATE
++// ==============================================================================
++
++interface AppConfig {
++  port: number;
++  host: string;
++  databasePath: string;
++  isInitialized: boolean;
++}
++
++interface User {
++  id: string;
++  username: string;
++  email: string;
++  passwordHash: string;
++  createdAt: number;
++}
++
++interface Session {
++  token: string;
++  userId: string;
++  expiresAt: number;
++}
++
++const users = new Map<string, User>();
++const sessions = new Map<string, Session>();
++
++// Pines sincronizados por usuario (añadido por sniffies-profiles)
++const pinsByUser = new Map<string, string>();
++
++const config: AppConfig = {
++  port: 8080,
++  host: "localhost",
++  databasePath: "./.sniffies_db",
++  isInitialized: false,
++};
++
++// ==============================================================================
++// INITIALIZATION & SETUP
++// ==============================================================================
++
++async function initializeApp(): Promise<boolean> {
++  console.log("\n🔧 SNIFFIES APP - INITIALIZATION WIZARD\n");
++  console.log("Welcome to Sniffies. Let's set up your instance.\n");
++
++  try {
++    await Deno.stat(config.databasePath);
++    console.log("⚠️  Database already exists. Continue with existing data? (y/n)");
++    const response = readLineSync();
++    if (response.toLowerCase() !== "y") {
++      console.log("Aborting initialization.");
++      return false;
++    }
++  } catch {
++    await Deno.mkdir(config.databasePath, { recursive: true });
++    console.log("✅ Database directory created.");
++  }
++
++  console.log(`\nConfigure server port (default: ${config.port}): `);
++  const portInput = readLineSync();
++  if (portInput && !isNaN(parseInt(portInput))) {
++    config.port = parseInt(portInput);
++  }
++
++  console.log(`Configure server host (default: ${config.host}): `);
++  const hostInput = readLineSync();
++  if (hostInput) {
++    config.host = hostInput;
++  }
++
++  console.log("\n👤 CREATE ADMINISTRATOR ACCOUNT\n");
++  console.log("Admin username: ");
++  const adminUsername = readLineSync();
++
++  console.log("Admin email: ");
++  const adminEmail = readLineSync();
++
++  console.log("Admin password: ");
++  const adminPassword = readLineSync();
++
++  if (!adminUsername || !adminEmail || !adminPassword) {
++    console.error("❌ Admin account creation failed: empty fields");
++    return false;
++  }
++
++  const adminUser: User = {
++    id: crypto.randomUUID(),
++    username: adminUsername,
++    email: adminEmail,
++    passwordHash: await hashPassword(adminPassword),
++    createdAt: Date.now(),
++  };
++
++  users.set(adminUser.id, adminUser);
++  console.log(`✅ Admin user created: ${adminUsername}`);
++
++  config.isInitialized = true;
++  await saveConfig();
++
++  console.log("\n✨ Initialization complete!\n");
++  console.log(`📍 Server will start at: http://${config.host}:${config.port}`);
++  console.log(`🔗 Admin login: Username="${adminUsername}" Email="${adminEmail}"\n`);
++
++  return true;
++}
++
++async function saveConfig(): Promise<void> {
++  const configPath = `${config.databasePath}/config.json`;
++  await Deno.writeTextFile(configPath, JSON.stringify(config, null, 2));
++}
++
++async function loadConfig(): Promise<void> {
++  try {
++    const configPath = `${config.databasePath}/config.json`;
++    const content = await Deno.readTextFile(configPath);
++    const loaded = JSON.parse(content);
++    Object.assign(config, loaded);
++  } catch {
++    console.log("No existing config found.");
++  }
++}
++
++// ==============================================================================
++// AUTHENTICATION
++// ==============================================================================
++
++async function hashPassword(password: string): Promise<string> {
++  const encoder = new TextEncoder();
++  const data = encoder.encode(password);
++  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
++  const hashArray = Array.from(new Uint8Array(hashBuffer));
++  return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
++}
++
++async function verifyPassword(password: string, hash: string): Promise<boolean> {
++  const passwordHash = await hashPassword(password);
++  return passwordHash === hash;
++}
++
++function generateToken(): string {
++  const array = new Uint8Array(32);
++  crypto.getRandomValues(array);
++  return Array.from(array, (byte) => byte.toString(16).padStart(2, "0")).join("");
++}
++
++function verifyToken(token: string): User | null {
++  const session = sessions.get(token);
++  if (!session) return null;
++  if (Date.now() > session.expiresAt) {
++    sessions.delete(token);
++    return null;
++  }
++  const user = users.get(session.userId);
++  return user || null;
++}
++
++function bearer(req: Request): string {
++  const h = req.headers.get("Authorization");
++  return h?.startsWith("Bearer ") ? h.slice(7) : "";
++}
++
++// ==============================================================================
++// ROUTE HANDLERS
++// ==============================================================================
++
++async function handleRequest(req: Request): Promise<Response> {
++  const url = new URL(req.url);
++  const pathname = url.pathname;
++  const method = req.method;
++
++  const corsHeaders = {
++    "Access-Control-Allow-Origin": "*",
++    "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
++    "Access-Control-Allow-Headers": "Content-Type, Authorization",
++  };
++
++  if (method === "OPTIONS") {
++    return new Response(null, { headers: corsHeaders });
++  }
++
++  const json = (body: unknown, status = 200) =>
++    new Response(JSON.stringify(body), {
++      status,
++      headers: { "Content-Type": "application/json", ...corsHeaders },
++    });
++
++  try {
++    if (pathname === "/" && method === "GET") {
++      return json({ status: "healthy", timestamp: Date.now() });
++    }
++
++    if (pathname === "/api/auth/signup" && method === "POST") {
++      const body = await req.json() as { username: string; email: string; password: string };
++
++      if (!body.username || !body.email || !body.password) {
++        return json({ error: "Missing required fields" }, 400);
++      }
++
++      const userExists = Array.from(users.values()).some(
++        (u) => u.email === body.email || u.username === body.username,
++      );
++      if (userExists) return json({ error: "User already exists" }, 409);
++
++      const newUser: User = {
++        id: crypto.randomUUID(),
++        username: body.username,
++        email: body.email,
++        passwordHash: await hashPassword(body.password),
++        createdAt: Date.now(),
++      };
++      users.set(newUser.id, newUser);
++
++      const token = generateToken();
++      sessions.set(token, {
++        token,
++        userId: newUser.id,
++        expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000,
++      });
++
++      return json({ message: "User created", token, user: { id: newUser.id, username: newUser.username } }, 201);
++    }
++
++    if (pathname === "/api/auth/login" && method === "POST") {
++      const body = await req.json() as { email: string; password: string };
++
++      if (!body.email || !body.password) {
++        return json({ error: "Email and password required" }, 400);
++      }
++
++      const user = Array.from(users.values()).find((u) => u.email === body.email);
++      if (!user) return json({ error: "Invalid credentials" }, 401);
++      if (!await verifyPassword(body.password, user.passwordHash)) {
++        return json({ error: "Invalid credentials" }, 401);
++      }
++
++      const token = generateToken();
++      sessions.set(token, {
++        token,
++        userId: user.id,
++        expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000,
++      });
++
++      return json({ message: "Login successful", token, user: { id: user.id, username: user.username } });
++    }
++
++    if (pathname === "/api/user/me" && method === "GET") {
++      const user = verifyToken(bearer(req));
++      if (!user) return json({ error: "Invalid or expired token" }, 401);
++      return json({ user: { id: user.id, username: user.username, email: user.email } });
++    }
++
++    if (pathname === "/api/auth/logout" && method === "POST") {
++      const t = bearer(req);
++      if (t) sessions.delete(t);
++      return json({ message: "Logged out" });
++    }
++
++    // ---- Pines de chat (añadido por sniffies-profiles) ----
++
++    if (pathname === "/api/pins" && method === "GET") {
++      const user = verifyToken(bearer(req));
++      if (!user) return json({ error: "Unauthorized" }, 401);
++      return new Response(pinsByUser.get(user.id) ?? "{}", {
++        headers: { "Content-Type": "application/json", ...corsHeaders },
++      });
++    }
++
++    if (pathname === "/api/pins" && method === "PUT") {
++      const user = verifyToken(bearer(req));
++      if (!user) return json({ error: "Unauthorized" }, 401);
++      pinsByUser.set(user.id, JSON.stringify(await req.json()));
++      return json({ ok: true });
++    }
++
++    return json({ error: "Not Found" }, 404);
++  } catch (error) {
++    console.error("Error handling request:", error);
++    return json({ error: "Internal Server Error" }, 500);
++  }
++}
++
++// ==============================================================================
++// SERVER START
++// ==============================================================================
++
++async function main() {
++  console.log("🍃 Loading Sniffies App...\n");
++  await loadConfig();
++
++  if (!config.isInitialized) {
++    const initialized = await initializeApp();
++    if (!initialized) {
++      console.error("❌ Initialization failed. Exiting.");
++      Deno.exit(1);
++    }
++  } else {
++    console.log("✅ App already initialized. Starting server...\n");
++  }
++
++  console.log("🚀 Sniffies server starting...");
++  console.log(`📍 Listening on http://${config.host}:${config.port}\n`);
++  console.log("Available endpoints:");
++  console.log("  GET  /                          - Health check");
++  console.log("  POST /api/auth/signup            - Register new user");
++  console.log("  POST /api/auth/login             - Login user");
++  console.log("  GET  /api/user/me                - Get current user");
++  console.log("  POST /api/auth/logout            - Logout user");
++  console.log("  GET  /api/pins                   - Read pinned chats");
++  console.log("  PUT  /api/pins                   - Replace pinned chats\n");
++
++  await serve((req) => handleRequest(req), { port: config.port, hostname: config.host });
++}
++
++main().catch(console.error);

@@ -1,0 +1,20 @@
+BOTÓN FLOTANTE · ESQUINA
+
+Causa del bug conocido: colgar el lanzador de body con position:fixed y tener un
+ancestro con transform hace que fixed se resuelva contra ese ancestro, no contra el
+viewport, y el botón aparece centrado.
+
+Requisitos:
+1. Lanzador y panel van a document.documentElement, nunca a body.
+2. CSS del lanzador: position:fixed; inset:auto; margin:0; touch-action:none;
+   user-select:none.
+3. Esquinas br, bl, tr, tl, en snf.corner.v1, por defecto br.
+4. Arrastre con pointer events y clamp a [4, ancho-alto-4]. Al soltar, imán a la
+   esquina más cercana según el centro y persistencia.
+5. El panel abre del lado de la esquina.
+6. Reposicionar en resize y visualViewport.resize.
+7. Los márgenes suman env(safe-area-inset-*) para notch y barra de gestos.
+8. El clic sin desplazamiento sigue abriendo el panel.
+
+Aceptación E: arranca en esquina, arrastra, imanta, sobrevive a rotación, resize y
+reinicio, y no se duplica tras doble inyección.
