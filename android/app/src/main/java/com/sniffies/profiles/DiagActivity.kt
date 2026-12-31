@@ -39,23 +39,23 @@ class DiagActivity : AppCompatActivity() {
         }
         root.addView(ScrollView(this).apply { addView(diagText) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         val copy = Button(this).apply {
-            this.text = "Copiar todo"
+            this.text = UiLang.t(this@DiagActivity, "Copiar todo", "Copy all")
             setOnClickListener {
                 val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 cm.setPrimaryClip(ClipData.newPlainText("diagnostico", diagText.text.toString()))
-                Toast.makeText(this@DiagActivity, "Diagnóstico copiado", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@DiagActivity, UiLang.t(this@DiagActivity, "Diagnóstico copiado", "Diagnostics copied"), Toast.LENGTH_SHORT).show()
             }
         }
         root.addView(copy)
         renderBase()
         val web = LiveSessions.currentWeb()
         if (web == null) {
-            diagText.append("\nNo hay WebView activo.\n")
+            diagText.append(UiLang.t(this@DiagActivity, "\nNo hay WebView activo.\n", "\nNo active WebView.\n"))
         } else {
             web.evaluateJavascript(PROBE) { raw ->
-                diagText.append("\n--- página ---\n")
+                diagText.append(UiLang.t(this@DiagActivity, "\n--- página ---\n", "\n--- page ---\n"))
                 diagText.append(decode(raw))
-                diagText.append("\n\n--- consola (nativa) ---\n")
+                diagText.append(UiLang.t(this@DiagActivity, "\n\n--- consola (nativa) ---\n", "\n\n--- console (native) ---\n"))
                 diagText.append(Diag.consoleText())
             }
         }
@@ -64,26 +64,26 @@ class DiagActivity : AppCompatActivity() {
     private fun renderBase() {
         val pkg = runCatching { WebViewCompat.getCurrentWebViewPackage(this) }.getOrNull()
         val sb = StringBuilder()
-        sb.append("Sniffies Profiles 1.3.8\n")
+        sb.append("Sniffies Profiles 1.3.9\n")
         sb.append("WebView: ").append(pkg?.packageName ?: "?").append(" ").append(pkg?.versionName ?: "?").append('\n')
         sb.append("MULTI_PROFILE: ").append(WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)).append('\n')
         sb.append("DOCUMENT_START_SCRIPT: ").append(WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)).append('\n')
-        sb.append("Ruta de inyección: ").append(Diag.injectionPath).append('\n')
-        sb.append("Modo seguro: ").append(ScriptStore.safeMode(this)).append('\n')
+        sb.append(UiLang.t(this@DiagActivity, "Ruta de inyección: ", "Injection path: ")).append(Diag.injectionPath).append('\n')
+        sb.append(UiLang.t(this@DiagActivity, "Modo seguro: ", "Safe mode: ")).append(ScriptStore.safeMode(this)).append('\n')
         sb.append("\nScripts:\n")
         ScriptStore.all(this).forEach { s ->
             sb.append("- ").append(s.name)
-                .append(if (s.enabled) " [activo]" else " [desactivado]")
-                .append(if (s.imported) " [Importado]" else "")
+                .append(if (s.enabled) UiLang.t(this@DiagActivity, " [activo]", " [enabled]") else UiLang.t(this@DiagActivity, " [desactivado]", " [disabled]"))
+                .append(if (s.imported) UiLang.t(this@DiagActivity, " [Importado]", " [Imported]") else "")
                 .append('\n')
         }
-        sb.append("\n--- peticiones bloqueadas ---\n")
+        sb.append(UiLang.t(this@DiagActivity, "\n--- peticiones bloqueadas ---\n", "\n--- blocked requests ---\n"))
         sb.append(Diag.blockedText()).append('\n')
         diagText.text = sb.toString()
     }
 
     private fun decode(raw: String?): String {
-        if (raw == null || raw == "null") return "(sin datos)"
+        if (raw == null || raw == "null") return UiLang.t(this@DiagActivity, "(sin datos)", "(no data)")
         return runCatching {
             val v = org.json.JSONTokener(raw).nextValue()
             v?.toString() ?: raw

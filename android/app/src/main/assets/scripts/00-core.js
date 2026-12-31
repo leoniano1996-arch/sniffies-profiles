@@ -8,7 +8,7 @@
   'use strict';
   if (window.SNF && window.SNF.version) return;
 
-  var VERSION = '1.3.8';
+  var VERSION = '1.3.9';
   var HOST = location.hostname;
   var LOCAL = HOST === 'localhost' || HOST === '127.0.0.1';
   var REMOTE = /(^|\.)sniffies\.com$/.test(HOST);
@@ -595,6 +595,461 @@
   };
   window.SNF = SNF;
 
+  // --- Idioma / Language (es/en) -------------------------------------------
+  var LANG_KEY = 'snf.lang.v1';
+  var EN = {
+    'Cerrar': 'Close',
+    'Menú de Sniffies': 'Sniffies menu',
+    'Detectar medios': 'Detect media',
+    'snfDiag() en consola': 'snfDiag() in console',
+    'Fijados': 'Pinned',
+    'Nada fijado. Toca ☆ en un chat.': 'Nothing pinned. Tap ☆ on a chat.',
+    'Fijar chats': 'Pin chats',
+    'Anuncios': 'Ads',
+    'Quitar publicidad': 'Remove ads',
+    'Anuncios: modo agresivo': 'Ads: aggressive mode',
+    'Anuncios: modo suave': 'Ads: gentle mode',
+    'Plus': 'Plus',
+    'Ocultar avisos de Plus': 'Hide Plus prompts',
+    'Mapa': 'Map',
+    'Desbloquear zoom': 'Unlock zoom',
+    'reintentar zoom': 'retry zoom',
+    'zoom: desactivado': 'zoom: off',
+    'zoom: sin enganchar': 'zoom: not attached',
+    'Aún sin mapa: abre el mapa o recarga': 'No map yet: open the map or reload',
+    'Chateados': 'Chatted',
+    'Ocultar chateados': 'Hide chatted',
+    'Filtro': 'Filter',
+    'Filtro de texto': 'Text filter',
+    'ocultar si contiene…': 'hide if contains…',
+    'Ocultar si contiene…': 'Hide if contains…',
+    'resaltar si contiene…': 'highlight if contains…',
+    'Lista negra': 'Blacklist',
+    'Vista': 'View',
+    'Modo compacto': 'Compact mode',
+    'Favoritos': 'Favorites',
+    '♥ Favoritos': '♥ Favorites',
+    '♡ Favoritos': '♡ Favorites',
+    '♥ En favoritos': '♥ In favorites',
+    'Sin favoritos. Toca ♡ en un perfil.': 'No favorites. Tap ♡ on a profile.',
+    'Reemplazar Plus por Favoritos': 'Replace Plus with Favorites',
+    'Añadido a favoritos': 'Added to favorites',
+    'Quitado de favoritos': 'Removed from favorites',
+    'Quitar de favoritos': 'Remove from favorites',
+    'Guardar en favoritos': 'Save to favorites',
+    'No se pudo leer el perfil': 'Could not read the profile',
+    'abrir': 'open',
+    'Abrir': 'Open',
+    'ir': 'go',
+    'n': 'n',
+    'Nota': 'Note',
+    'Nota para este chat:': 'Note for this chat:',
+    'Fijado': 'Pinned',
+    'Quitado': 'Unpinned',
+    'Perfil oculto': 'Profile hidden',
+    'Perfil visible': 'Profile visible',
+    'Quitar de fijados': 'Unpin',
+    'Fijar arriba (mantén para ocultar)': 'Pin to top (hold to hide)',
+    'Fijar chat': 'Pin chat',
+    'Fijados copiados': 'Pinned chats copied',
+    'Pega el JSON de fijados:': 'Paste the pinned chats JSON:',
+    'JSON inválido': 'Invalid JSON',
+    'Ajustes restablecidos. Recarga para verlos.': 'Settings reset. Reload to see them.',
+    'copiar': 'copy',
+    'pegar': 'paste',
+    'Archivo de chats': 'Chat archive',
+    'Todavía no hay mensajes archivados.': 'No archived messages yet.',
+    'Historial': 'History',
+    'Sin perfiles vistos todavía.': 'No profiles viewed yet.',
+    'Buscar chats…': 'Search chats…',
+    'Filtros de la app': 'App filters',
+    'Cercanos': 'Nearby',
+    'Tu ubicación': 'Your location',
+    'Zona del mapa': 'Map area',
+    'Centro del mapa': 'Map center',
+    'Buscando perfiles cercanos…': 'Searching nearby profiles…',
+    'Consultando ubicación…': 'Checking location…',
+    'No se pudo leer el centro del mapa. Mueve el mapa e inténtalo de nuevo.': 'Could not read the map center. Move the map and try again.',
+    'No se pudo obtener tu ubicación actual.': 'Could not get your current location.',
+    'No se pudo obtener ubicación.': 'Could not get the location.',
+    'No se pudieron cargar los perfiles cercanos.': 'Could not load nearby profiles.',
+    '● En línea': '● Online',
+    'Cargando ficha completa…': 'Loading full profile…',
+    'No se pudo cargar la ficha completa. Mostrando resumen.': 'Could not load the full profile. Showing summary.',
+    'Ver en el mapa': 'View on map',
+    'No se pudo mover el mapa': 'Could not move the map',
+    'Abre el mapa primero': 'Open the map first',
+    'Abrir en Sniffies': 'Open in Sniffies',
+    'Buscar en esta zona del mapa': 'Search this map area',
+    '← Volver': '← Back',
+    'Actualizar': 'Refresh',
+    'Filtrar por nombre, bio o ciudad…': 'Filter by name, bio or city…',
+    'Solo en línea': 'Online only',
+    'No hay perfiles que coincidan con el filtro.': 'No profiles match the filter.',
+    'Bandeja rápida': 'Quick inbox',
+    'Cargando bandeja…': 'Loading inbox…',
+    'Actualizando…': 'Refreshing…',
+    'Solo lectura · no marca mensajes como leídos': 'Read only · does not mark messages as read',
+    'Abrir chat de Sniffies': 'Open Sniffies chat',
+    'Cargar anteriores': 'Load older',
+    'Cargando mensajes…': 'Loading messages…',
+    'No se pudieron cargar los mensajes.': 'Could not load messages.',
+    'Sin mensajes cargados.': 'No messages loaded.',
+    'No hay conversaciones para mostrar.': 'No conversations to show.',
+    'No se pudo cargar la bandeja.': 'Could not load the inbox.',
+    'Inicia sesión en Sniffies.': 'Sign in to Sniffies.',
+    'Inicia sesión en Sniffies para ver estos datos.': 'Sign in to Sniffies to see this data.',
+    'Sin mensajes': 'No messages',
+    '← Bandeja': '← Inbox',
+    'Buscar en la bandeja…': 'Search inbox…',
+    'Todos': 'All',
+    'No leídos': 'Unread',
+    '📷 Foto': '📷 Photo',
+    'Tiempo de espera agotado (15 s).': 'Timed out (15 s).',
+    'Error de red al consultar Sniffies.': 'Network error while contacting Sniffies.',
+    'Ubicaciones': 'Locations',
+    'Ubicación real': 'Real location',
+    'Mi ubicación real': 'My real location',
+    'API compartida no disponible': 'Shared API not available',
+    'No se pudo cambiar la ubicación por API': 'Could not change the location via API',
+    'Ubicación real restaurada': 'Real location restored',
+    'Nombre de la ubicación': 'Location name',
+    'Ubicación': 'Location',
+    'No hay mapa ni GPS': 'No map or GPS',
+    'Buscando…': 'Searching…',
+    'Sin resultados': 'No results',
+    'Renombrar o escribe BORRAR para eliminar:': 'Rename, or type DELETE to remove:',
+    'Volviste a tu ubicación real': 'You are back to your real location',
+    'Override desactivado (GPS no disponible)': 'Override off (GPS unavailable)',
+    'Override desactivado': 'Override off',
+    'Todavía no tienes ubicaciones guardadas.': 'You have no saved locations yet.',
+    '+ Guardar ubicación actual / centro del mapa': '+ Save current location / map center',
+    'Buscar ciudad o dirección…': 'Search city or address…',
+    'Buscar ubicación': 'Search location',
+    'Usar como mi ubicación (override GPS local)': 'Use as my location (local GPS override)',
+    'Cambiar ubicación por API (⚠ riesgo de suspensión de cuenta)': 'Change location via API (⚠ risk of account suspension)',
+    '⚠ Aviso: enviar PUT /api/visitor/current/location puede provocar la suspensión de tu cuenta. Máximo 1 cambio cada 60 s y siempre con confirmación previa.': '⚠ Warning: sending PUT /api/visitor/current/location may get your account suspended. At most 1 change every 60 s, always with prior confirmation.',
+    'Aplicar centro del mapa por API': 'Apply map center via API',
+    'Volver a mi ubicación real': 'Back to my real location',
+    'Historial reciente': 'Recent history',
+    'Selector de ubicaciones': 'Location picker',
+    'No está el menú de opciones de este chat': 'This chat has no options menu',
+    'Este chat no muestra la opción de fotos': 'This chat does not show the photo option',
+    'Ocultar mi foto': 'Hide my photo',
+    'Mostrar mi foto': 'Show my photo',
+    'No se encontraron medios en esta página': 'No media found on this page',
+    'Perfil': 'Profile'
+  };
+  var ES_FROM_EN = {
+    'Loading zoom override…': 'Cargando ajuste de zoom…',
+    'Active Now': 'Activos ahora',
+    '5 minutes': '5 minutos',
+    '15 minutes': '15 minutos',
+    '30 minutes': '30 minutos',
+    '1 hour': '1 hora',
+    '2 hours': '2 horas',
+    '4 hours': '4 horas',
+    '8 hours': '8 horas',
+    '12 hours': '12 horas',
+    '24 hours': '24 horas',
+    'Drag to move panel': 'Arrastra para mover el panel',
+    'Drag tweaks panel': 'Arrastrar panel de Tweaks',
+    'Collapse tweaks': 'Contraer Tweaks',
+    'Show profiles active within': 'Mostrar perfiles activos en',
+    'Green rings for travel mode': 'Anillos verdes para modo viaje',
+    'Purple rings for visiting profiles': 'Anillos morados para perfiles de visita',
+    'Center button': 'Centrar botón',
+    'Waiting for profile activity data…': 'Esperando datos de actividad de perfiles…',
+    'Waiting for the map… Zoom once if the map is already loaded.': 'Esperando el mapa… Haz zoom una vez si el mapa ya está cargado.',
+    'Waiting for map movement to finish…': 'Esperando a que termine el movimiento del mapa…',
+    'Enable “Allow spacing at any zoom” to refresh here.': 'Activa «Allow spacing at any zoom» para actualizar aquí.',
+    'Allow spacing at any zoom': 'Permitir espaciado en cualquier zoom',
+    'Click to open; drag to reposition': 'Toca para abrir; arrastra para mover',
+    'Collapse panel; tweaks keep running': 'Contraer el panel; los ajustes siguen activos',
+    'Live profiles always shown. Unknown activity stays visible.': 'Los perfiles en vivo siempre se muestran. La actividad desconocida sigue visible.',
+    'Avatar spacing': 'Espaciado de avatares',
+    'Manual': 'Manual',
+    'Automatic': 'Automático',
+    'Automatic at any zoom': 'Automático en cualquier zoom',
+    'Green rings indicate travel mode, not simply visiting away from home.': 'Los anillos verdes indican modo viaje, no solo estar de visita fuera de casa.',
+    'Purple: more than 50 miles from the recorded home location. Green travel-mode rings take precedence.': 'Morado: a más de 50 millas de la ubicación de casa registrada. Los anillos verdes de modo viaje tienen prioridad.',
+    'Spread avatars': 'Separar avatares',
+    'Details & position': 'Detalles y posición',
+    'Details &amp; position': 'Detalles y posición',
+    'Restore the default bottom-center position': 'Restaurar la posición predeterminada abajo al centro',
+    'Waiting for the map…': 'Esperando el mapa…',
+    'Native spacing and activity adapter ready.': 'Adaptador de espaciado y actividad listo.',
+    'Spacing/activity adapter unavailable: service methods changed.': 'Adaptador de espaciado/actividad no disponible: cambiaron los métodos del servicio.',
+    'Spacing/activity adapter unavailable: service module not found.': 'Adaptador de espaciado/actividad no disponible: no se encontró el módulo del servicio.',
+    'Zoom override could not load. Native-range refresh is still available.': 'No se pudo cargar el ajuste de zoom. La actualización del rango nativo sigue disponible.',
+    'Zoom override not ready (possibly blocked by page security). Native-range refresh remains available.': 'El ajuste de zoom no está listo (puede estar bloqueado por la seguridad de la página). La actualización del rango nativo sigue disponible.',
+    'Sniffies tweaks': 'Ajustes de Sniffies',
+    'All': 'Todos'
+  };
+  var EN_PATTERNS = [
+    [/^(\d+) perfiles \(caché\)$/, '$1 profiles (cached)'],
+    [/^(\d+) perfiles encontrados · (.*)$/, function (m) { return m[1] + ' profiles found · ' + trCore(m[2], 'en'); }],
+    [/^Cargar más \((\d+) restantes\)$/, 'Load more ($1 left)'],
+    [/^Espera (\d+) s antes de otro cambio de ubicación por API$/, 'Wait $1 s before another API location change'],
+    [/^Ubicación aplicada por API: (.*)$/, 'Location applied via API: $1'],
+    [/^Endpoint no permitido: (.*)$/, 'Endpoint not allowed: $1'],
+    [/^Límite temporal de Sniffies\. Espera (\d+) s o usa la interfaz normal\.$/, 'Sniffies temporary limit. Wait $1 s or use the normal interface.'],
+    [/^Sniffies limitó la petición \((\d+)\)\. Usa la interfaz normal o reintenta luego\.$/, 'Sniffies limited the request ($1). Use the normal interface or retry later.'],
+    [/^Error HTTP (\d+)$/, 'HTTP error $1'],
+    [/^zoom: enganchado \((\d+) mapas?(?:\/s)?; (.*?)\)( · máx (\d+))?$/, function (m) { return 'zoom: attached (' + m[1] + ' map' + (m[1] === '1' ? '' : 's') + '; ' + m[2] + ')' + (m[4] ? ' · max ' + m[4] : ''); }],
+    [/^● Ubicación activa · (.*)$/, '● Active location · $1'],
+    [/^(.*) · mantén pulsado para editar$/, '$1 · hold to edit'],
+    [/^¿Restaurar tu ubicación real \((.*)\) en Sniffies vía API\?$/, 'Restore your real location ($1) in Sniffies via API?'],
+    [/^⚠ Riesgo de suspensión de cuenta\.\n¿Cambiar tu ubicación en Sniffies a «(.*)» \((.*)\) vía API\?$/, '⚠ Risk of account suspension.\nChange your location in Sniffies to “$1” ($2) via API?'],
+    [/^(\d+) conversaci(ón|ones)$/, function (m) { return m[1] + ' conversation' + (m[1] === '1' ? '' : 's'); }],
+    [/^Tú: (.*)$/, 'You: $1'],
+    [/^Perfil ([0-9a-f]{4})$/i, 'Profile $1'],
+    [/^(\d+) años$/, '$1 years']
+  ];
+  var ES_PATTERNS = [
+    [/^Showing (\d+) of (\d+) profiles(.*)$/, function (m) { return 'Mostrando ' + m[1] + ' de ' + m[2] + ' perfiles' + (m[3] || '').replace(/unknown/g, 'desconocidos'); }],
+    [/^Automatic refresh (on|off) · requests: (\d+)$/, function (m) { return 'Actualización automática ' + (m[1] === 'on' ? 'activada' : 'desactivada') + ' · peticiones: ' + m[2]; }],
+    [/^Tweaks · (.*)$/, function (m) { return 'Tweaks · ' + trCore(m[1], 'es'); }]
+  ];
+
+  function trCore(text, lang) {
+    if (lang === 'en') {
+      if (Object.prototype.hasOwnProperty.call(EN, text)) return EN[text];
+      for (var i = 0; i < EN_PATTERNS.length; i++) {
+        var p = EN_PATTERNS[i];
+        var m = p[0].exec(text);
+        if (m) return typeof p[1] === 'function' ? p[1](m) : text.replace(p[0], p[1]);
+      }
+      return text;
+    }
+    if (Object.prototype.hasOwnProperty.call(ES_FROM_EN, text)) return ES_FROM_EN[text];
+    for (var j = 0; j < ES_PATTERNS.length; j++) {
+      var q = ES_PATTERNS[j];
+      var mm = q[0].exec(text);
+      if (mm) return typeof q[1] === 'function' ? q[1](mm) : text.replace(q[0], q[1]);
+    }
+    return text;
+  }
+
+  function deviceLang() {
+    var l = '';
+    try { l = String(navigator.language || (navigator.languages && navigator.languages[0]) || ''); } catch (e) {}
+    return /^en\b/i.test(l) ? 'en' : 'es';
+  }
+  function readPref() {
+    var v = null;
+    try { if (B) { var s = B.get(LANG_KEY); if (s) v = JSON.parse(s); } } catch (e) {}
+    if (v == null) { try { var t = localStorage.getItem(LANG_KEY); if (t) v = JSON.parse(t); } catch (e) {} }
+    return (v === 'es' || v === 'en' || v === 'auto') ? v : 'auto';
+  }
+  var langPref = readPref();
+  function effectiveLang() { return langPref === 'auto' ? deviceLang() : langPref; }
+  var currentLang = effectiveLang();
+
+  function translateString(value, lang) {
+    if (value == null) return value;
+    var s = String(value);
+    var trimmed = s.trim();
+    if (!trimmed) return s;
+    var out = trCore(trimmed, lang);
+    if (out === trimmed && lang === 'en' && trimmed.indexOf('● En línea') >= 0) out = trimmed.replace('● En línea', '● Online');
+    if (lang === 'en' && out.indexOf('Centro del mapa') >= 0) out = out.split('Centro del mapa').join('Map center');
+    if (out === trimmed) return s;
+    var start = s.indexOf(trimmed);
+    return s.slice(0, start) + out + s.slice(start + trimmed.length);
+  }
+
+  var UI_ROOT = '#snf-panel,#snf-filterbar,#snf-app-filters,[id^="snf-"][id$="-sheet"],.snf-photo-actions,.snf-photo-menu-item,.snf-star,.snf-fav,.snf-profile-fav,button.snf-loc-tab,button.snf-fav-tab,.snf-our-pin,#snf-native-spacing-host,app-chat-list-pinned';
+  var textState = typeof WeakMap === 'function' ? new WeakMap() : null;
+  var attrState = typeof WeakMap === 'function' ? new WeakMap() : null;
+  var ATTRS = ['placeholder', 'title', 'aria-label'];
+  var translating = false;
+
+  function inUi(node) {
+    var el = node.nodeType === 1 ? node : node.parentElement;
+    if (!el || !el.closest) return false;
+    if (el.closest(UI_ROOT)) return true;
+    var root = el.getRootNode && el.getRootNode();
+    if (root && root.host && root.host.closest && root.host.closest('#snf-native-spacing-host')) return true;
+    return false;
+  }
+
+  function translateTextNode(node) {
+    if (!textState) return;
+    var cur = node.nodeValue;
+    if (!cur || !cur.trim()) return;
+    var st = textState.get(node);
+    var src = (st && (cur === st.applied || cur === st.src)) ? st.src : cur;
+    var out = currentLang === 'en' ? translateString(src, 'en') : translateString(src, 'es');
+    if (cur !== out) node.nodeValue = out;
+    textState.set(node, { src: src, applied: out });
+  }
+
+  function translateAttrs(el) {
+    if (!attrState || !el.getAttribute) return;
+    var st = attrState.get(el) || {};
+    for (var i = 0; i < ATTRS.length; i++) {
+      var a = ATTRS[i];
+      if (!el.hasAttribute(a)) continue;
+      var cur = el.getAttribute(a);
+      var prev = st[a];
+      var src = (prev && (cur === prev.applied || cur === prev.src)) ? prev.src : cur;
+      var out = translateString(src, currentLang);
+      if (cur !== out) el.setAttribute(a, out);
+      st[a] = { src: src, applied: out };
+    }
+    attrState.set(el, st);
+  }
+
+  function walk(node) {
+    if (!node) return;
+    if (node.nodeType === 3) {
+      if (inUi(node)) translateTextNode(node);
+      return;
+    }
+    if (node.nodeType !== 1 && node.nodeType !== 11) return;
+    if (node.nodeType === 1) {
+      var tag = node.tagName;
+      if (tag === 'SCRIPT' || tag === 'STYLE') return;
+      if (inUi(node)) translateAttrs(node);
+      if (node.shadowRoot) walk(node.shadowRoot);
+    }
+    var kids = node.childNodes;
+    for (var i = 0; i < kids.length; i++) walk(kids[i]);
+  }
+
+  function translateDom() {
+    if (!document.documentElement || translating) return;
+    translating = true;
+    try {
+      var roots = document.querySelectorAll(UI_ROOT);
+      for (var i = 0; i < roots.length; i++) walk(roots[i]);
+    } catch (e) {}
+    translating = false;
+  }
+
+  var langTimer = null;
+  function scheduleTranslate() {
+    if (langTimer) return;
+    langTimer = setTimeout(function () { langTimer = null; translateDom(); }, 30);
+  }
+
+  function syncNativeLang() {
+    try { if (B && B.setUiLang) B.setUiLang(langPref); } catch (e) {}
+  }
+
+  function renderLangSelector() {
+    var box = document.getElementById('snf-lang');
+    if (!box) {
+      var panel = document.getElementById('snf-sections');
+      if (!panel) return;
+      box = document.createElement('div');
+      box.id = 'snf-lang';
+      box.className = 'snf-section';
+      var h = document.createElement('h4');
+      h.textContent = 'Idioma / Language';
+      var sel = document.createElement('select');
+      sel.id = 'snf-lang-select';
+      sel.setAttribute('aria-label', 'Idioma / Language');
+      [['auto', 'Automático / Automatic'], ['es', 'Español'], ['en', 'English']].forEach(function (o) {
+        var op = document.createElement('option');
+        op.value = o[0];
+        op.textContent = o[1];
+        sel.appendChild(op);
+      });
+      sel.addEventListener('change', function () { setLang(sel.value); });
+      box.appendChild(h);
+      box.appendChild(sel);
+      panel.appendChild(box);
+    }
+    var s = box.querySelector('select');
+    if (s && s.value !== langPref) s.value = langPref;
+  }
+
+  function setLang(pref) {
+    langPref = (pref === 'es' || pref === 'en') ? pref : 'auto';
+    var json = JSON.stringify(langPref);
+    try { localStorage.setItem(LANG_KEY, json); } catch (e) {}
+    try { if (B) B.put(LANG_KEY, json); } catch (e) {}
+    currentLang = effectiveLang();
+    syncNativeLang();
+    try { document.documentElement.setAttribute('data-snf-lang', currentLang); } catch (e) {}
+    renderLangSelector();
+    translateDom();
+    SNF.refresh();
+    setTimeout(translateDom, 250);
+  }
+
+  var langMo = null;
+  var shadowSeen = typeof WeakSet === 'function' ? new WeakSet() : null;
+  function watchShadowRoots() {
+    if (!langMo || !shadowSeen) return;
+    try {
+      var hosts = document.querySelectorAll('#snf-native-spacing-host, #snf-panel, #snf-filterbar');
+      for (var i = 0; i < hosts.length; i++) {
+        var sr = hosts[i].shadowRoot;
+        if (sr && !shadowSeen.has(sr)) {
+          shadowSeen.add(sr);
+          try { langMo.observe(sr, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS }); } catch (e) {}
+        }
+        var inner = hosts[i].querySelectorAll ? hosts[i].querySelectorAll('*') : [];
+        for (var j = 0; j < inner.length; j++) {
+          var sr2 = inner[j].shadowRoot;
+          if (sr2 && !shadowSeen.has(sr2)) {
+            shadowSeen.add(sr2);
+            try { langMo.observe(sr2, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS }); } catch (e) {}
+          }
+        }
+      }
+      var bodyKids = document.body ? document.body.children : [];
+      for (var k = 0; k < bodyKids.length; k++) {
+        var sr3 = bodyKids[k].shadowRoot;
+        if (sr3 && !shadowSeen.has(sr3)) {
+          shadowSeen.add(sr3);
+          try { langMo.observe(sr3, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS }); } catch (e) {}
+        }
+      }
+    } catch (e) {}
+  }
+
+  function installLangObserver() {
+    try {
+      var mo = new MutationObserver(function () { scheduleTranslate(); watchShadowRoots(); });
+      langMo = mo;
+      var target = document.documentElement;
+      if (!target) {
+        document.addEventListener('readystatechange', function onReady() {
+          if (!document.documentElement) return;
+          document.removeEventListener('readystatechange', onReady);
+          try { mo.observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS }); } catch (e) {}
+          scheduleTranslate();
+        });
+        return;
+      }
+      mo.observe(target, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+    } catch (e) {}
+    SNF.onTick(function () { renderLangSelector(); watchShadowRoots(); translateDom(); });
+  }
+
+  SNF.t = function (text) { return translateString(text, currentLang); };
+  SNF.lang = function () { return currentLang; };
+  SNF.langPref = function () { return langPref; };
+  SNF.locale = function () { return currentLang === 'en' ? 'en' : 'es'; };
+  SNF.setLang = setLang;
+  SNF.translateDom = translateDom;
+  try {
+    var _confirm = window.confirm.bind(window);
+    window.confirm = function (msg) { return _confirm(translateString(msg, currentLang)); };
+    var _prompt = window.prompt.bind(window);
+    window.prompt = function (msg, def) { return _prompt(translateString(msg, currentLang), def); };
+    var _alert = window.alert.bind(window);
+    window.alert = function (msg) { return _alert(translateString(msg, currentLang)); };
+  } catch (e) {}
+  SNF.toast = function (msg) { try { if (B && B.toast) B.toast(translateString(msg, currentLang)); } catch (e) {} };
+  try { document.documentElement.setAttribute('data-snf-lang', currentLang); } catch (e) {}
+  syncNativeLang();
+  installLangObserver();
+
   var debounceTimer = null;
   var maxWaitTimer = null;
   function tickSoon() {
@@ -708,6 +1163,10 @@
       'padding:0!important;margin:0!important;flex-basis:0!important;border:0!important;overflow:hidden!important}',
       '.snf-profile-fav{margin:4px;border:1px solid rgba(230,201,138,.45);border-radius:14px;padding:3px 9px;background:rgba(15,30,53,.88);color:#e6c98a;font:600 12px Roboto,RedactionSquare,sans-serif;z-index:5}',
       '#snp-fab{display:none!important}'
+      , '#snf-lang select{width:100%;box-sizing:border-box;min-height:40px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:#07101e;color:#eee;font:14px Roboto,RedactionSquare,sans-serif;padding:6px 8px}'
+      , '#snf-panel button,#snf-top-actions button,.snf-chip{white-space:normal;overflow-wrap:anywhere;line-height:1.2}'
+      , '#snf-panel label span,#snf-panel label{overflow-wrap:anywhere}'
+      , '.snf-fav-tab-label,.snf-loc-label{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
     ].join('');
     try {
       var safe = document.createElement('style');

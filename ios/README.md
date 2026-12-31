@@ -1,6 +1,6 @@
-# Sniffies Profiles para iPhone (Safari) · 1.3.8
+# Sniffies Profiles para iPhone (Safari) · 1.3.9
 
-Versión para iPhone del userscript **Sniffies Profiles 1.3.8**, con las mismas funciones que la app de Android salvo las que dependen del WebView nativo (ver [Diferencias con Android](#diferencias-con-android)). Se ejecuta en Safari con la extensión gratuita **Userscripts**.
+Versión para iPhone del userscript **Sniffies Profiles 1.3.9**, con las mismas funciones que la app de Android salvo las que dependen del WebView nativo (ver [Diferencias con Android](#diferencias-con-android)). Se ejecuta en Safari con la extensión gratuita **Userscripts**.
 
 > **Aviso:** proyecto **no oficial**, sin afiliación con Sniffies. Úsalo bajo tu propia responsabilidad y revisa las condiciones del servicio.
 
@@ -53,3 +53,7 @@ No incluye «Sniffies Full Suite» (sin licencia).
 
 ## Licencia
 GPL-3.0, igual que el resto del repositorio. Native Spacing y Detector de Mídia conservan su licencia MIT.
+
+## Idioma / Language
+
+La interfaz añadida está en español e inglés. Por defecto usa el idioma del navegador (inglés si empieza por `en`; si no, español). En el panel del logotipo, el selector **Idioma / Language** permite elegir Automático, Español o English; se guarda y se aplica al momento. No traduce los textos propios de Sniffies.

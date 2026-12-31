@@ -53,7 +53,7 @@ class UploadController(private val activity: Activity) : SessionWebViewFactory.U
         if (wantsImage || capture) cameraIntent(video = false)?.let { extras.add(it) }
         if (wantsVideo) cameraIntent(video = true)?.let { extras.add(it) }
 
-        val chooser = Intent.createChooser(content, "Elegir archivo")
+        val chooser = Intent.createChooser(content, UiLang.t(activity, "Elegir archivo", "Choose file"))
         if (extras.isNotEmpty()) chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, extras.toTypedArray())
 
         return try {

@@ -9,4 +9,6 @@
     <string name="token_hint">Bearer token</string>
     <string name="unsupported_webview">Este Android System WebView no soporta perfiles aislados (MULTI_PROFILE).\n\nActualiza «Android System WebView» desde Play Store y vuelve a abrir.</string>
     <string name="sessions_title">Sesiones</string>
+    <string name="script_editor_label">Scripts</string>
+    <string name="diag_label">Diagnóstico</string>
 </resources>

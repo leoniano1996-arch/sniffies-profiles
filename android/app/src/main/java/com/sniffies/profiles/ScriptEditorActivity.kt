@@ -59,7 +59,7 @@ class ScriptEditorActivity : AppCompatActivity() {
                 if (bytes != null) added += ScriptStore.importBytes(this, name, bytes).added
             }
             LiveSessions.hotApply()
-            toast(if (added == 0) "No se importó ningún script" else "Importados: $added")
+            toast(if (added == 0) UiLang.t(this@ScriptEditorActivity, "No se importó ningún script", "No script was imported") else UiLang.t(this@ScriptEditorActivity, "Importados: $added", "Imported: $added"))
             showList()
         }
 
@@ -69,13 +69,13 @@ class ScriptEditorActivity : AppCompatActivity() {
             runCatching {
                 contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
             }.onSuccess { text ->
-                if (text == null) toast("No se pudo leer el archivo")
+                if (text == null) toast(UiLang.t(this@ScriptEditorActivity, "No se pudo leer el archivo", "Could not read the file"))
                 else {
                     codeField?.setText(text)
                     fillFromHeader(text)
-                    toast("Archivo cargado. Pulsa Guardar para aplicarlo.")
+                    toast(UiLang.t(this@ScriptEditorActivity, "Archivo cargado. Pulsa Guardar para aplicarlo.", "File loaded. Tap Save to apply it."))
                 }
-            }.onFailure { toast("No se pudo leer el archivo: ${it.message}") }
+            }.onFailure { toast(UiLang.t(this@ScriptEditorActivity, "No se pudo leer el archivo: ${it.message}", "Could not read the file: ${it.message}")) }
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -118,7 +118,7 @@ class ScriptEditorActivity : AppCompatActivity() {
         codeField = null
         root.removeAllViews()
         root.addView(title("Scripts"))
-        root.addView(note("El núcleo va primero. Los cambios en scripts se aplican limpio al recargar. Un error de sintaxis solo salta ese script."))
+        root.addView(note(UiLang.t(this@ScriptEditorActivity, "El núcleo va primero. Los cambios en scripts se aplican limpio al recargar. Un error de sintaxis solo salta ese script.", "The core runs first. Script changes apply cleanly on reload. A syntax error only skips that script.")))
 
         val listBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         ScriptStore.all(this).forEach { script -> listBox.addView(scriptRow(script)) }
@@ -130,13 +130,13 @@ class ScriptEditorActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(8), dp(6), dp(8), dp(6))
         }
-        bar.addView(button("＋ Nuevo script") { createScript() }.apply {
+        bar.addView(button(UiLang.t(this@ScriptEditorActivity, "＋ Nuevo script", "＋ New script")) { createScript() }.apply {
             backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#4b84e6"))
         })
-        bar.addView(button("Importar") { importFiles.launch(arrayOf("*/*")) })
-        bar.addView(button("Resumen") { showSummary() })
-        bar.addView(button(if (ScriptStore.safeMode(this)) "Modo seguro: sí" else "Modo seguro") { toggleSafe() })
-        bar.addView(button("Cerrar") { finish() })
+        bar.addView(button(UiLang.t(this@ScriptEditorActivity, "Importar", "Import")) { importFiles.launch(arrayOf("*/*")) })
+        bar.addView(button(UiLang.t(this@ScriptEditorActivity, "Resumen", "Summary")) { showSummary() })
+        bar.addView(button(if (ScriptStore.safeMode(this)) UiLang.t(this@ScriptEditorActivity, "Modo seguro: sí", "Safe mode: on") else UiLang.t(this@ScriptEditorActivity, "Modo seguro", "Safe mode")) { toggleSafe() })
+        bar.addView(button(UiLang.t(this@ScriptEditorActivity, "Cerrar", "Close")) { finish() })
         root.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(bar) })
         checkSyntax()
     }
@@ -145,20 +145,20 @@ class ScriptEditorActivity : AppCompatActivity() {
         editingId = null
         showingSummary = true
         root.removeAllViews()
-        root.addView(title("Resumen"))
+        root.addView(title(UiLang.t(this@ScriptEditorActivity, "Resumen", "Summary")))
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         ScriptStore.all(this).forEachIndexed { index, s ->
             box.addView(TextView(this).apply {
-                val state = if (s.enabled) "activo" else "desactivado"
+                val state = if (s.enabled) UiLang.t(this@ScriptEditorActivity, "activo", "enabled") else UiLang.t(this@ScriptEditorActivity, "desactivado", "disabled")
                 val err = syntaxErrors[s.id]?.let { " · error: $it" } ?: ""
-                text = "${index + 1}. ${s.name}\n${s.summary.ifBlank { "(sin resumen)" }}\n$state · v${s.version.ifBlank { "?" }}$err"
+                text = "${index + 1}. ${UiLang.scriptText(this@ScriptEditorActivity, s.name)}\n${UiLang.scriptText(this@ScriptEditorActivity, s.summary).ifBlank { UiLang.t(this@ScriptEditorActivity, "(sin resumen)", "(no summary)") }}\n$state · v${s.version.ifBlank { "?" }}$err"
                 setTextColor(Color.WHITE)
                 textSize = 14f
                 setPadding(dp(16), dp(10), dp(16), dp(10))
             })
         }
         root.addView(ScrollView(this).apply { addView(box) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        root.addView(button("Volver") { showList() })
+        root.addView(button(UiLang.t(this@ScriptEditorActivity, "Volver", "Back")) { showList() })
     }
 
     private fun scriptRow(script: UserScript): View {
@@ -170,19 +170,19 @@ class ScriptEditorActivity : AppCompatActivity() {
         }
         val label = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         label.addView(TextView(this).apply {
-            text = script.name
+            text = UiLang.scriptText(this@ScriptEditorActivity, script.name)
             setTextColor(Color.WHITE)
             textSize = 16f
         })
         label.addView(TextView(this).apply {
-            text = script.summary.ifBlank { "Sin resumen" }
+            text = UiLang.scriptText(this@ScriptEditorActivity, script.summary).ifBlank { UiLang.t(this@ScriptEditorActivity, "Sin resumen", "No summary") }
             setTextColor(Color.parseColor("#d0d4de"))
             textSize = 13f
         })
         label.addView(TextView(this).apply {
             val err = syntaxErrors[script.id]
-            text = (if (script.core) "Núcleo · siempre activo" else if (script.enabled) "Activo" else "Desactivado") +
-                (if (script.imported) " · Importado" else if (script.bundled) " · incluido" else " · añadido") +
+            text = (if (script.core) UiLang.t(this@ScriptEditorActivity, "Núcleo · siempre activo", "Core · always on") else if (script.enabled) UiLang.t(this@ScriptEditorActivity, "Activo", "Enabled") else UiLang.t(this@ScriptEditorActivity, "Desactivado", "Disabled")) +
+                (if (script.imported) UiLang.t(this@ScriptEditorActivity, " · Importado", " · Imported") else if (script.bundled) UiLang.t(this@ScriptEditorActivity, " · incluido", " · bundled") else UiLang.t(this@ScriptEditorActivity, " · añadido", " · added")) +
                 (if (err != null) " · ERROR: $err" else "")
             setTextColor(Color.parseColor(if (err != null) "#ff6b6b" else "#b8bcc8"))
             textSize = 12f
@@ -208,19 +208,19 @@ class ScriptEditorActivity : AppCompatActivity() {
 
     private fun createScript() {
         val input = EditText(this).apply {
-            hint = "Nombre del script"
-            setText("Script " + ScriptStore.all(this@ScriptEditorActivity).size)
+            hint = UiLang.t(this@ScriptEditorActivity, "Nombre del script", "Script name")
+            setText(UiLang.t(this@ScriptEditorActivity, "Script ", "Script ") + ScriptStore.all(this@ScriptEditorActivity).size)
             setSelection(text.length)
         }
         AlertDialog.Builder(this)
-            .setTitle("Nuevo script")
+            .setTitle(UiLang.t(this@ScriptEditorActivity, "Nuevo script", "New script"))
             .setView(input)
-            .setPositiveButton("Crear") { _, _ ->
+            .setPositiveButton(UiLang.t(this@ScriptEditorActivity, "Crear", "Create")) { _, _ ->
                 val name = input.text?.toString()?.trim()?.takeIf { it.isNotBlank() } ?: "Script"
                 val created = ScriptStore.create(this, name)
                 showEditor(created.id)
             }
-            .setNegativeButton("Cancelar", null)
+            .setNegativeButton(UiLang.t(this@ScriptEditorActivity, "Cancelar", "Cancel"), null)
             .show()
     }
 
@@ -229,25 +229,25 @@ class ScriptEditorActivity : AppCompatActivity() {
         editingId = id
         showingSummary = false
         root.removeAllViews()
-        root.addView(title(if (script.core) "Editar núcleo" else "Editar script"))
+        root.addView(title(if (script.core) UiLang.t(this@ScriptEditorActivity, "Editar núcleo", "Edit core") else UiLang.t(this@ScriptEditorActivity, "Editar script", "Edit script")))
 
-        val name = field(script.name, "Nombre", single = true)
+        val name = field(script.name, UiLang.t(this@ScriptEditorActivity, "Nombre", "Name"), single = true)
         if (script.bundled) { name.isEnabled = false; name.alpha = 0.7f }
         nameField = name
         root.addView(name)
 
-        val summary = field(script.summary, "Resumen de una línea", single = true)
+        val summary = field(script.summary, UiLang.t(this@ScriptEditorActivity, "Resumen de una línea", "One-line summary"), single = true)
         summaryField = summary
         root.addView(summary)
 
-        root.addView(note("Qué hace y cómo se integra"))
-        val desc = field(script.description, "Qué hace y cómo se integra", single = false)
+        root.addView(note(UiLang.t(this@ScriptEditorActivity, "Qué hace y cómo se integra", "What it does and how it fits in")))
+        val desc = field(script.description, UiLang.t(this@ScriptEditorActivity, "Qué hace y cómo se integra", "What it does and how it fits in"), single = false)
         desc.minLines = 4
         descField = desc
         root.addView(desc)
 
         val enabled = Switch(this).apply {
-            text = if (script.core) "  Núcleo (siempre activo)" else "  Activo"
+            text = if (script.core) UiLang.t(this@ScriptEditorActivity, "  Núcleo (siempre activo)", "  Core (always on)") else UiLang.t(this@ScriptEditorActivity, "  Activo", "  Enabled")
             setTextColor(Color.WHITE)
             isChecked = script.enabled || script.core
             isEnabled = !script.core
@@ -256,7 +256,7 @@ class ScriptEditorActivity : AppCompatActivity() {
         enabledSwitch = enabled
         root.addView(enabled)
 
-        val code = field(script.code, "Código", single = false)
+        val code = field(script.code, UiLang.t(this@ScriptEditorActivity, "Código", "Code"), single = false)
         code.typeface = Typeface.MONOSPACE
         code.textSize = 13f
         codeField = code
@@ -278,17 +278,17 @@ class ScriptEditorActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(8), dp(6), dp(8), dp(6))
         }
-        bar.addView(button("Guardar") { saveCurrent(thenList = false, reload = false) }.apply {
+        bar.addView(button(UiLang.t(this@ScriptEditorActivity, "Guardar", "Save")) { saveCurrent(thenList = false, reload = false) }.apply {
             backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#4b84e6"))
         })
-        bar.addView(button("Guardar y recargar") { saveCurrent(thenList = false, reload = true) })
-        if (script.bundled) bar.addView(button("Restaurar") { confirmRestore(script) })
-        if (ScriptStore.updateUrlOf(script.code) != null) bar.addView(button("Buscar actualización") { checkUpdate(script) })
-        else bar.addView(button("Borrar") { confirmDelete(script) })
-        bar.addView(button("Pegar") { paste() })
-        bar.addView(button("Copiar") { copy() })
-        bar.addView(button("Cargar archivo") { openFile.launch(arrayOf("*/*")) })
-        bar.addView(button("Volver") { leaveEditor() })
+        bar.addView(button(UiLang.t(this@ScriptEditorActivity, "Guardar y recargar", "Save and reload")) { saveCurrent(thenList = false, reload = true) })
+        if (script.bundled) bar.addView(button(UiLang.t(this@ScriptEditorActivity, "Restaurar", "Restore")) { confirmRestore(script) })
+        if (ScriptStore.updateUrlOf(script.code) != null) bar.addView(button(UiLang.t(this@ScriptEditorActivity, "Buscar actualización", "Check for update")) { checkUpdate(script) })
+        else bar.addView(button(UiLang.t(this@ScriptEditorActivity, "Borrar", "Delete")) { confirmDelete(script) })
+        bar.addView(button(UiLang.t(this@ScriptEditorActivity, "Pegar", "Paste")) { paste() })
+        bar.addView(button(UiLang.t(this@ScriptEditorActivity, "Copiar", "Copy")) { copy() })
+        bar.addView(button(UiLang.t(this@ScriptEditorActivity, "Cargar archivo", "Load file")) { openFile.launch(arrayOf("*/*")) })
+        bar.addView(button(UiLang.t(this@ScriptEditorActivity, "Volver", "Back")) { leaveEditor() })
         root.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(bar) })
     }
 
@@ -325,11 +325,11 @@ class ScriptEditorActivity : AppCompatActivity() {
     private fun leaveEditor() {
         if (!isDirty()) { showList(); return }
         AlertDialog.Builder(this)
-            .setTitle("Cambios sin guardar")
-            .setMessage("¿Guardar los cambios antes de volver a la lista?")
-            .setPositiveButton("Guardar") { _, _ -> saveCurrent(thenList = true, reload = false) }
-            .setNegativeButton("Descartar") { _, _ -> showList() }
-            .setNeutralButton("Seguir editando", null)
+            .setTitle(UiLang.t(this@ScriptEditorActivity, "Cambios sin guardar", "Unsaved changes"))
+            .setMessage(UiLang.t(this@ScriptEditorActivity, "¿Guardar los cambios antes de volver a la lista?", "Save changes before going back to the list?"))
+            .setPositiveButton(UiLang.t(this@ScriptEditorActivity, "Guardar", "Save")) { _, _ -> saveCurrent(thenList = true, reload = false) }
+            .setNegativeButton(UiLang.t(this@ScriptEditorActivity, "Descartar", "Discard")) { _, _ -> showList() }
+            .setNeutralButton(UiLang.t(this@ScriptEditorActivity, "Seguir editando", "Keep editing"), null)
             .show()
     }
 
@@ -338,9 +338,9 @@ class ScriptEditorActivity : AppCompatActivity() {
         val code = codeField?.text?.toString().orEmpty()
         if (code.isBlank()) {
             AlertDialog.Builder(this)
-                .setTitle("Script vacío")
-                .setMessage("El script está vacío y no se guardó.")
-                .setPositiveButton("Entendido", null)
+                .setTitle(UiLang.t(this@ScriptEditorActivity, "Script vacío", "Empty script"))
+                .setMessage(UiLang.t(this@ScriptEditorActivity, "El script está vacío y no se guardó.", "The script is empty and was not saved."))
+                .setPositiveButton(UiLang.t(this@ScriptEditorActivity, "Entendido", "OK"), null)
                 .show()
             return
         }
@@ -363,21 +363,21 @@ class ScriptEditorActivity : AppCompatActivity() {
             LiveSessions.hotApply()
             ScriptStore.requestReload(this)
             LiveSessions.reload()
-            toast("Guardado y recargado")
+            toast(UiLang.t(this@ScriptEditorActivity, "Guardado y recargado", "Saved and reloaded"))
             if (thenList) showList()
         } else {
             LiveSessions.hotApply()
             AlertDialog.Builder(this)
-                .setTitle("Script guardado")
-                .setMessage("Se guardó el script. Recargar la página evita listeners duplicados de la versión anterior.")
-                .setPositiveButton("Recargar ahora") { _, _ ->
+                .setTitle(UiLang.t(this@ScriptEditorActivity, "Script guardado", "Script saved"))
+                .setMessage(UiLang.t(this@ScriptEditorActivity, "Se guardó el script. Recargar la página evita listeners duplicados de la versión anterior.", "The script was saved. Reloading the page avoids duplicate listeners from the previous version."))
+                .setPositiveButton(UiLang.t(this@ScriptEditorActivity, "Recargar ahora", "Reload now")) { _, _ ->
                     ScriptStore.requestReload(this)
                     LiveSessions.reload()
-                    toast("Recargando…")
+                    toast(UiLang.t(this@ScriptEditorActivity, "Recargando…", "Reloading…"))
                     if (thenList) showList()
                 }
-                .setNegativeButton("Más tarde") { _, _ ->
-                    toast("Guardado (recarga recomendada)")
+                .setNegativeButton(UiLang.t(this@ScriptEditorActivity, "Más tarde", "Later")) { _, _ ->
+                    toast(UiLang.t(this@ScriptEditorActivity, "Guardado (recarga recomendada)", "Saved (reload recommended)"))
                     if (thenList) showList()
                 }
                 .show()
@@ -386,28 +386,28 @@ class ScriptEditorActivity : AppCompatActivity() {
 
     private fun confirmRestore(script: UserScript) {
         AlertDialog.Builder(this)
-            .setTitle("Restaurar script incluido")
-            .setMessage("Se borra tu versión guardada de «${script.name}» y vuelve la que viene con la app.")
-            .setPositiveButton("Restaurar") { _, _ ->
+            .setTitle(UiLang.t(this@ScriptEditorActivity, "Restaurar script incluido", "Restore bundled script"))
+            .setMessage(UiLang.t(this@ScriptEditorActivity, "Se borra tu versión guardada de «${UiLang.scriptText(this@ScriptEditorActivity, script.name)}» y vuelve la que viene con la app.", "Your saved version of “${UiLang.scriptText(this@ScriptEditorActivity, script.name)}” will be deleted and the bundled one restored."))
+            .setPositiveButton(UiLang.t(this@ScriptEditorActivity, "Restaurar", "Restore")) { _, _ ->
                 ScriptStore.restoreBundled(this, script.id)
                 LiveSessions.hotApply()
                 showEditor(script.id)
-                toast("Restaurado")
+                toast(UiLang.t(this@ScriptEditorActivity, "Restaurado", "Restored"))
             }
-            .setNegativeButton("Cancelar", null)
+            .setNegativeButton(UiLang.t(this@ScriptEditorActivity, "Cancelar", "Cancel"), null)
             .show()
     }
 
     private fun confirmDelete(script: UserScript) {
         AlertDialog.Builder(this)
-            .setTitle("Borrar script")
-            .setMessage("Se borra «${script.name}».")
-            .setPositiveButton("Borrar") { _, _ ->
+            .setTitle(UiLang.t(this@ScriptEditorActivity, "Borrar script", "Delete script"))
+            .setMessage(UiLang.t(this@ScriptEditorActivity, "Se borra «${UiLang.scriptText(this@ScriptEditorActivity, script.name)}».", "“${UiLang.scriptText(this@ScriptEditorActivity, script.name)}” will be deleted."))
+            .setPositiveButton(UiLang.t(this@ScriptEditorActivity, "Borrar", "Delete")) { _, _ ->
                 ScriptStore.delete(this, script.id)
                 LiveSessions.hotApply()
                 showList()
             }
-            .setNegativeButton("Cancelar", null)
+            .setNegativeButton(UiLang.t(this@ScriptEditorActivity, "Cancelar", "Cancel"), null)
             .show()
     }
 
@@ -415,18 +415,18 @@ class ScriptEditorActivity : AppCompatActivity() {
         val editor = codeField ?: return
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val text = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()
-        if (text.isNullOrEmpty()) { toast("El portapapeles está vacío"); return }
+        if (text.isNullOrEmpty()) { toast(UiLang.t(this@ScriptEditorActivity, "El portapapeles está vacío", "The clipboard is empty")); return }
         val start = editor.selectionStart.coerceAtLeast(0)
         val end = editor.selectionEnd.coerceAtLeast(0)
         editor.text.replace(minOf(start, end), maxOf(start, end), text)
         fillFromHeader(editor.text.toString())
-        toast("Pegado. Pulsa Guardar para aplicarlo.")
+        toast(UiLang.t(this@ScriptEditorActivity, "Pegado. Pulsa Guardar para aplicarlo.", "Pasted. Tap Save to apply it."))
     }
 
     private fun copy() {
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         cm.setPrimaryClip(ClipData.newPlainText("script", codeField?.text?.toString().orEmpty()))
-        toast("Script copiado")
+        toast(UiLang.t(this@ScriptEditorActivity, "Script copiado", "Script copied"))
     }
 
     private fun checkSyntax() {
@@ -455,7 +455,7 @@ class ScriptEditorActivity : AppCompatActivity() {
         showingSummary = false
         root.removeAllViews()
         root.addView(title("Scripts"))
-        root.addView(note("El núcleo va primero. Los cambios en scripts se aplican limpio al recargar. Un error de sintaxis solo salta ese script."))
+        root.addView(note(UiLang.t(this@ScriptEditorActivity, "El núcleo va primero. Los cambios en scripts se aplican limpio al recargar. Un error de sintaxis solo salta ese script.", "The core runs first. Script changes apply cleanly on reload. A syntax error only skips that script.")))
         val listBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         ScriptStore.all(this).forEach { script -> listBox.addView(scriptRow(script)) }
         root.addView(ScrollView(this).apply { addView(listBox) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -463,11 +463,11 @@ class ScriptEditorActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(8), dp(6), dp(8), dp(6))
         }
-        bar.addView(button("＋ Nuevo script") { createScript() })
-        bar.addView(button("Importar") { importFiles.launch(arrayOf("*/*")) })
-        bar.addView(button("Resumen") { showSummary() })
-        bar.addView(button(if (ScriptStore.safeMode(this)) "Modo seguro: sí" else "Modo seguro") { toggleSafe() })
-        bar.addView(button("Cerrar") { finish() })
+        bar.addView(button(UiLang.t(this@ScriptEditorActivity, "＋ Nuevo script", "＋ New script")) { createScript() })
+        bar.addView(button(UiLang.t(this@ScriptEditorActivity, "Importar", "Import")) { importFiles.launch(arrayOf("*/*")) })
+        bar.addView(button(UiLang.t(this@ScriptEditorActivity, "Resumen", "Summary")) { showSummary() })
+        bar.addView(button(if (ScriptStore.safeMode(this)) UiLang.t(this@ScriptEditorActivity, "Modo seguro: sí", "Safe mode: on") else UiLang.t(this@ScriptEditorActivity, "Modo seguro", "Safe mode")) { toggleSafe() })
+        bar.addView(button(UiLang.t(this@ScriptEditorActivity, "Cerrar", "Close")) { finish() })
         root.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(bar) })
     }
 
@@ -481,7 +481,7 @@ class ScriptEditorActivity : AppCompatActivity() {
         ScriptStore.setSafeMode(this, next)
         ScriptStore.requestReload(this)
         LiveSessions.reload()
-        toast(if (next) "Modo seguro: solo núcleo y scripts incluidos" else "Modo seguro desactivado")
+        toast(if (next) UiLang.t(this@ScriptEditorActivity, "Modo seguro: solo núcleo y scripts incluidos", "Safe mode: only core and bundled scripts") else UiLang.t(this@ScriptEditorActivity, "Modo seguro desactivado", "Safe mode off"))
         showList()
     }
 
@@ -492,12 +492,12 @@ class ScriptEditorActivity : AppCompatActivity() {
                 java.net.URL(url).openStream().bufferedReader().use { it.readText() }
             }.getOrNull()
             runOnUiThread {
-                if (text == null) { toast("No se pudo buscar la actualización"); return@runOnUiThread }
+                if (text == null) { toast(UiLang.t(this@ScriptEditorActivity, "No se pudo buscar la actualización", "Could not check for the update")); return@runOnUiThread }
                 val remote = ScriptStore.parseHeader(text).version
-                val msg = if (remote.isNullOrBlank()) "No se encontró versión en la respuesta"
-                else if (remote == script.version) "Ya está en la versión $remote"
-                else "Versión instalada: ${script.version.ifBlank { "?" }}\nVersión publicada: $remote\nNo se instala sola."
-                AlertDialog.Builder(this).setTitle("Actualización").setMessage(msg).setPositiveButton("Cerrar", null).show()
+                val msg = if (remote.isNullOrBlank()) UiLang.t(this@ScriptEditorActivity, "No se encontró versión en la respuesta", "No version found in the response")
+                else if (remote == script.version) UiLang.t(this@ScriptEditorActivity, "Ya está en la versión $remote", "Already on version $remote")
+                else UiLang.t(this@ScriptEditorActivity, "Versión instalada: ${script.version.ifBlank { "?" }}\nVersión publicada: $remote\nNo se instala sola.", "Installed version: ${script.version.ifBlank { "?" }}\nPublished version: $remote\nIt is not installed automatically.")
+                AlertDialog.Builder(this).setTitle(UiLang.t(this@ScriptEditorActivity, "Actualización", "Update")).setMessage(msg).setPositiveButton(UiLang.t(this@ScriptEditorActivity, "Cerrar", "Close"), null).show()
             }
         }.start()
     }

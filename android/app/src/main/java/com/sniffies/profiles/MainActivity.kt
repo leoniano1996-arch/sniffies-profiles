@@ -113,7 +113,7 @@ class MainActivity : AppCompatActivity() {
     private fun loadProfiles() {
         list.clear()
         list.addAll(sessions.all())
-        if (list.isEmpty()) list.add(sessions.create("Perfil 1"))
+        if (list.isEmpty()) list.add(sessions.create(UiLang.t(this, "Perfil 1", "Profile 1")))
 
         val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, list.map { it.label })
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
@@ -142,7 +142,7 @@ class MainActivity : AppCompatActivity() {
         val web = try {
             factory.webViewFor(session)
         } catch (t: Throwable) {
-            Toast.makeText(this, "No se pudo crear el perfil: ${t.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, UiLang.t(this, "No se pudo crear el perfil: ${t.message}", "Could not create the profile: ${t.message}"), Toast.LENGTH_LONG).show()
             showUnsupported()
             return
         }
@@ -159,7 +159,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateSessionsLabel() {
-        val label = current?.label ?: getString(R.string.sessions_title)
+        val label = current?.label ?: UiLang.t(this, "Sesiones", "Sessions")
         binding.btnSessions.text = "☰  $label  ▾"
     }
 
@@ -215,26 +215,26 @@ class MainActivity : AppCompatActivity() {
         val values = intArrayOf(75, 80, 85, 90, 100)
         val checked = values.indexOf(pageScale()).coerceAtLeast(0)
         AlertDialog.Builder(this)
-            .setTitle("Escala de la página")
+            .setTitle(UiLang.t(this, "Escala de la página", "Page scale"))
             .setSingleChoiceItems(labels, checked) { dialog, which ->
                 getSharedPreferences("ui", MODE_PRIVATE).edit().putInt("pageScale", values[which]).apply()
                 applyPageScale()
                 dialog.dismiss()
             }
-            .setNegativeButton("Cerrar", null)
+            .setNegativeButton(UiLang.t(this, "Cerrar", "Close"), null)
             .show()
     }
 
     private fun showMoreMenu(anchor: android.view.View) {
         val menu = android.widget.PopupMenu(this, anchor)
-        menu.menu.add(0, 1, 0, "＋ Nueva sesión")
-        menu.menu.add(0, 2, 1, "× Borrar sesión")
-        menu.menu.add(0, 3, 2, "Recargar")
-        menu.menu.add(0, 4, 3, "Favoritos")
-        menu.menu.add(0, 5, 4, "Diagnóstico")
-        menu.menu.add(0, 6, 5, "Servidor")
-        menu.menu.add(0, 7, 6, "Escala de la página")
-        menu.menu.add(0, 8, 7, "Ocultar barra")
+        menu.menu.add(0, 1, 0, UiLang.t(this, "＋ Nueva sesión", "＋ New session"))
+        menu.menu.add(0, 2, 1, UiLang.t(this, "× Borrar sesión", "× Delete session"))
+        menu.menu.add(0, 3, 2, UiLang.t(this, "Recargar", "Reload"))
+        menu.menu.add(0, 4, 3, UiLang.t(this, "Favoritos", "Favorites"))
+        menu.menu.add(0, 5, 4, UiLang.t(this, "Diagnóstico", "Diagnostics"))
+        menu.menu.add(0, 6, 5, UiLang.t(this, "Servidor", "Server"))
+        menu.menu.add(0, 7, 6, UiLang.t(this, "Escala de la página", "Page scale"))
+        menu.menu.add(0, 8, 7, UiLang.t(this, "Ocultar barra", "Hide bar"))
         menu.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 1 -> createProfile()
@@ -254,7 +254,7 @@ class MainActivity : AppCompatActivity() {
     private fun showSessionsDialog() {
         list.clear()
         list.addAll(sessions.all())
-        if (list.isEmpty()) list.add(sessions.create("Perfil 1"))
+        if (list.isEmpty()) list.add(sessions.create(UiLang.t(this, "Perfil 1", "Profile 1")))
         val currentId = current?.id
         val labels = list.map { s ->
             val mark = if (s.id == currentId) "●  " else "○  "
@@ -262,38 +262,38 @@ class MainActivity : AppCompatActivity() {
         }.toTypedArray()
 
         AlertDialog.Builder(this)
-            .setTitle(R.string.sessions_title)
+            .setTitle(UiLang.t(this, "Sesiones", "Sessions"))
             .setItems(labels) { _, which ->
                 list.getOrNull(which)?.let { showSessionActions(it) }
             }
-            .setPositiveButton("＋ Nueva sesión") { _, _ -> createProfile() }
-            .setNeutralButton("♥ / Diagnóstico") { _, _ ->
+            .setPositiveButton(UiLang.t(this, "＋ Nueva sesión", "＋ New session")) { _, _ -> createProfile() }
+            .setNeutralButton(UiLang.t(this, "♥ / Diagnóstico", "♥ / Diagnostics")) { _, _ ->
                 AlertDialog.Builder(this)
-                    .setItems(arrayOf("♥ Favoritos", "Diagnóstico")) { _, which ->
+                    .setItems(arrayOf(UiLang.t(this, "♥ Favoritos", "♥ Favorites"), UiLang.t(this, "Diagnóstico", "Diagnostics"))) { _, which ->
                         if (which == 0) showFavorites() else startActivity(Intent(this, DiagActivity::class.java))
                     }
                     .show()
             }
-            .setNegativeButton("Cerrar", null)
+            .setNegativeButton(UiLang.t(this, "Cerrar", "Close"), null)
             .show()
     }
 
     private fun showSessionActions(session: Session) {
         val isCurrent = session.id == current?.id
         val options = mutableListOf<String>()
-        if (!isCurrent) options.add("Cambiar a esta sesión")
-        options.add("Renombrar")
-        options.add("Borrar")
+        if (!isCurrent) options.add(UiLang.t(this, "Cambiar a esta sesión", "Switch to this session"))
+        options.add(UiLang.t(this, "Renombrar", "Rename"))
+        options.add(UiLang.t(this, "Borrar", "Delete"))
         AlertDialog.Builder(this)
-            .setTitle(session.label + if (isCurrent) " (actual)" else "")
+            .setTitle(session.label + if (isCurrent) UiLang.t(this, " (actual)", " (current)") else "")
             .setItems(options.toTypedArray()) { _, which ->
                 when (options[which]) {
-                    "Cambiar a esta sesión" -> switchTo(session)
-                    "Renombrar" -> renameSession(session)
-                    "Borrar" -> confirmDelete(session)
+                    UiLang.t(this, "Cambiar a esta sesión", "Switch to this session") -> switchTo(session)
+                    UiLang.t(this, "Renombrar", "Rename") -> renameSession(session)
+                    UiLang.t(this, "Borrar", "Delete") -> confirmDelete(session)
                 }
             }
-            .setNegativeButton(if (isCurrent) "Cerrar" else "Cambiar a esta sesión") { _, _ ->
+            .setNegativeButton(if (isCurrent) UiLang.t(this, "Cerrar", "Close") else UiLang.t(this, "Cambiar a esta sesión", "Switch to this session")) { _, _ ->
                 if (!isCurrent) switchTo(session)
             }
             .show()
@@ -302,19 +302,19 @@ class MainActivity : AppCompatActivity() {
     private fun switchTo(session: Session) {
         val fresh = sessions.byId(session.id) ?: session
         show(fresh)
-        Toast.makeText(this, "Sesión: ${fresh.label}", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, UiLang.t(this, "Sesión: ${fresh.label}", "Session: ${fresh.label}"), Toast.LENGTH_SHORT).show()
     }
 
     private fun renameSession(session: Session) {
         val input = EditText(this).apply {
-            hint = getString(R.string.profile_name)
+            hint = UiLang.t(this@MainActivity, "Nombre del perfil", "Profile name")
             setText(session.label)
             setSelection(text.length)
         }
         AlertDialog.Builder(this)
-            .setTitle("Renombrar sesión")
+            .setTitle(UiLang.t(this, "Renombrar sesión", "Rename session"))
             .setView(input)
-            .setPositiveButton("Guardar") { _, _ ->
+            .setPositiveButton(UiLang.t(this, "Guardar", "Save")) { _, _ ->
                 val label = input.text?.toString()?.trim()?.takeIf { it.isNotBlank() } ?: return@setPositiveButton
                 val base = sessions.byId(session.id) ?: session
                 val updated = base.copy(label = label)
@@ -324,13 +324,13 @@ class MainActivity : AppCompatActivity() {
                 if (current?.id == updated.id) current = updated
                 updateSessionsLabel()
             }
-            .setNegativeButton("Cancelar", null)
+            .setNegativeButton(UiLang.t(this, "Cancelar", "Cancel"), null)
             .show()
     }
 
     private fun showUnsupported() {
         val tv = TextView(this).apply {
-            text = getString(R.string.unsupported_webview)
+            text = UiLang.t(this@MainActivity, "Este Android System WebView no soporta perfiles aislados (MULTI_PROFILE).\n\nActualiza «Android System WebView» desde Play Store y vuelve a abrir.", "This Android System WebView does not support isolated profiles (MULTI_PROFILE).\n\nUpdate “Android System WebView” from the Play Store and open the app again.")
             setPadding(48, 64, 48, 48)
         }
         binding.container.addView(
@@ -342,34 +342,34 @@ class MainActivity : AppCompatActivity() {
 
     private fun createProfile() {
         val input = EditText(this).apply {
-            hint = getString(R.string.profile_name)
-            setText("Perfil ${list.size + 1}")
+            hint = UiLang.t(this@MainActivity, "Nombre del perfil", "Profile name")
+            setText(UiLang.t(this@MainActivity, "Perfil ${list.size + 1}", "Profile ${list.size + 1}"))
         }
         AlertDialog.Builder(this)
-            .setTitle(R.string.new_profile)
+            .setTitle(UiLang.t(this, "Nuevo perfil", "New profile"))
             .setView(input)
-            .setPositiveButton("Crear") { _, _ ->
-                val label = input.text?.toString()?.takeIf { it.isNotBlank() } ?: "Perfil"
+            .setPositiveButton(UiLang.t(this, "Crear", "Create")) { _, _ ->
+                val label = input.text?.toString()?.takeIf { it.isNotBlank() } ?: UiLang.t(this, "Perfil", "Profile")
                 val session = sessions.create(label)
                 list.clear()
                 list.addAll(sessions.all())
                 refreshSpinner()
                 show(session)
             }
-            .setNegativeButton("Cancelar", null)
+            .setNegativeButton(UiLang.t(this, "Cancelar", "Cancel"), null)
             .show()
     }
 
     private fun confirmDelete(target: Session? = current) {
         val session = target ?: return
         if (list.size == 1) {
-            Toast.makeText(this, "Deja al menos un perfil", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, UiLang.t(this, "Deja al menos un perfil", "Keep at least one profile"), Toast.LENGTH_SHORT).show()
             return
         }
         AlertDialog.Builder(this)
-            .setTitle(R.string.delete_profile)
-            .setMessage("Se borran cookies y sesión de «${session.label}». Los pines se conservan.")
-            .setPositiveButton("Borrar") { _, _ ->
+            .setTitle(UiLang.t(this, "Borrar perfil", "Delete profile"))
+            .setMessage(UiLang.t(this, "Se borran cookies y sesión de «${session.label}». Los pines se conservan.", "Cookies and session data for “${session.label}” will be deleted. Pins are kept."))
+            .setPositiveButton(UiLang.t(this, "Borrar", "Delete")) { _, _ ->
                 val wasCurrent = current?.id == session.id
                 if (wasCurrent) binding.container.removeAllViews()
                 factory.destroy(session)
@@ -383,7 +383,7 @@ class MainActivity : AppCompatActivity() {
                     updateSessionsLabel()
                 }
             }
-            .setNegativeButton("Cancelar", null)
+            .setNegativeButton(UiLang.t(this, "Cancelar", "Cancel"), null)
             .show()
     }
 
@@ -401,18 +401,18 @@ class MainActivity : AppCompatActivity() {
             }
         }
         if (items.isEmpty()) {
-            Toast.makeText(this, "Sin favoritos", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, UiLang.t(this, "Sin favoritos", "No favorites"), Toast.LENGTH_SHORT).show()
             return
         }
         val labels = items.map { "♥  " + it.second }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("Favoritos")
+            .setTitle(UiLang.t(this, "Favoritos", "Favorites"))
             .setItems(labels) { _, which ->
                 val id = items[which].first
                 val web = binding.container.getChildAt(0) as? WebView
                 web?.loadUrl("https://sniffies.com/profile/" + id)
             }
-            .setNegativeButton("Cerrar", null)
+            .setNegativeButton(UiLang.t(this, "Cerrar", "Close"), null)
             .show()
     }
 
@@ -421,6 +421,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onResume() {
+        if (::pins.isInitialized) UiLang.syncFromStore(this, pins)
         super.onResume()
         // Los cambios del gestor se aplican en caliente. Si se pidió recargar, se recarga sin recrear.
         if (::factory.isInitialized && ScriptStore.consumeReload(this)) {
@@ -438,7 +439,7 @@ class MainActivity : AppCompatActivity() {
         binding.btnScript.alpha = if (updated.scriptEnabled) 1f else 0.4f
         Toast.makeText(
             this,
-            if (updated.scriptEnabled) "Script activo al recargar" else "Script desactivado al recargar",
+            if (updated.scriptEnabled) UiLang.t(this, "Script activo al recargar", "Script enabled on reload") else UiLang.t(this, "Script desactivado al recargar", "Script disabled on reload"),
             Toast.LENGTH_SHORT
         ).show()
     }
@@ -461,9 +462,9 @@ class MainActivity : AppCompatActivity() {
         box.addView(token)
 
         AlertDialog.Builder(this)
-            .setTitle(R.string.server)
+            .setTitle(UiLang.t(this, "Servidor opcional", "Optional server"))
             .setView(box)
-            .setPositiveButton("Guardar") { _, _ ->
+            .setPositiveButton(UiLang.t(this, "Guardar", "Save")) { _, _ ->
                 sessions.apiBase = url.text?.toString()?.trim()?.takeIf { it.isNotBlank() }
                 current?.let { s ->
                     val updated = s.copy(apiToken = token.text?.toString()?.trim()?.takeIf { it.isNotBlank() })
@@ -473,7 +474,7 @@ class MainActivity : AppCompatActivity() {
                     current = updated
                 }
             }
-            .setNegativeButton("Cancelar", null)
+            .setNegativeButton(UiLang.t(this, "Cancelar", "Cancel"), null)
             .show()
     }
 

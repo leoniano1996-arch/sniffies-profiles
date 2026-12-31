@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sniffies Profiles</string>
+    <string name="new_profile">New profile</string>
+    <string name="profile_name">Profile name</string>
+    <string name="delete_profile">Delete profile</string>
+    <string name="server">Optional server</string>
+    <string name="server_hint">http://192.168.1.10:8080</string>
+    <string name="token_hint">Bearer token</string>
+    <string name="unsupported_webview">This Android System WebView does not support isolated profiles (MULTI_PROFILE).\n\nUpdate “Android System WebView” from the Play Store and open the app again.</string>
+    <string name="sessions_title">Sessions</string>
+    <string name="script_editor_label">Scripts</string>
+    <string name="diag_label">Diagnostics</string>
+</resources>

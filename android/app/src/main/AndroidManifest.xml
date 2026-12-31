@@ -34,7 +34,7 @@
         <activity
             android:name=".ScriptEditorActivity"
             android:exported="false"
-            android:label="Script"
+            android:label="@string/script_editor_label"
             android:windowSoftInputMode="adjustResize" />
 
         <provider
@@ -49,6 +49,6 @@
             <activity
             android:name=".DiagActivity"
             android:exported="false"
-            android:label="Diagnóstico" />
+            android:label="@string/diag_label" />
     </application>
 </manifest>

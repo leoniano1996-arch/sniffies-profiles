@@ -317,7 +317,7 @@
   }
 
   function fmtDate(t) {
-    try { return new Date(t).toLocaleString('es', { day: '2-digit', month: 'short', year: 'numeric' }); }
+    try { return new Date(t).toLocaleString(SNF.locale ? SNF.locale() : 'es', { day: '2-digit', month: 'short', year: 'numeric' }); }
     catch (e) { return ''; }
   }
 

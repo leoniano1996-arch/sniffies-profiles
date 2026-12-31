@@ -154,7 +154,7 @@ object ScriptStore {
                     enabled = saved?.optBoolean("enabled", b.enabled) ?: b.enabled,
                     summary = saved?.optString("summary")?.takeIf { it.isNotBlank() } ?: meta.summary.orEmpty(),
                     description = saved?.optString("description")?.takeIf { it.isNotBlank() } ?: meta.description.orEmpty(),
-                    version = meta.version ?: "1.3.8",
+                    version = meta.version ?: "1.3.9",
                     bundled = true,
                     order = b.order,
                     edited = edited
@@ -166,6 +166,7 @@ object ScriptStore {
         refreshImported135(context)
         disableFullSuite(context)
         migrate138(context)
+        migrate139(context)
 
         if (!migrated) {
             val legacy = legacyFile(context)
@@ -298,7 +299,7 @@ object ScriptStore {
             it.code = code
             it.summary = meta.summary.orEmpty()
             it.description = meta.description.orEmpty()
-            it.version = meta.version ?: "1.3.8"
+            it.version = meta.version ?: "1.3.9"
             it.edited = false
             it.enabled = true
         }
@@ -446,6 +447,32 @@ object ScriptStore {
         }
         if (changed) persist(context)
         prefs(context).edit().putBoolean("migrated138", true).apply()
+    }
+
+    /** 1.3.9: idioma es/en. Actualiza los scripts importados incluidos solo si el usuario no los editó. */
+    private fun migrate139(context: Context) {
+        if (prefs(context).getBoolean("migrated139", false)) return
+        val targets = mapOf(
+            "import-native-spacing" to "native-spacing.user.js",
+            "import-detector" to "detector.user.js"
+        )
+        var changed = false
+        targets.forEach { (id, file) ->
+            stored.firstOrNull { it.id == id }?.let { s ->
+                if (!s.edited) {
+                    runCatching {
+                        val code = asset(context, "scripts/imported/" + file)
+                        val meta = parseHeader(code)
+                        s.code = code
+                        s.version = meta.version ?: s.version
+                        s.summary = meta.description ?: meta.summary ?: s.summary
+                        changed = true
+                    }
+                }
+            }
+        }
+        if (changed) persist(context)
+        prefs(context).edit().putBoolean("migrated139", true).apply()
     }
 
     private fun disableFullSuite(context: Context) {

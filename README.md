@@ -4,7 +4,7 @@
 
 ## Español
 
-Cliente no oficial para Android que carga Sniffies en un WebView e inyecta userscripts modulares. Versión **1.3.8** (versionCode 9). El panel principal se abre tocando el **logotipo de Sniffies** (insignia ★). Los controles están en ese panel o en la barra inferior; no hay botones flotantes sobre el contenido.
+Cliente no oficial para Android que carga Sniffies en un WebView e inyecta userscripts modulares. Versión **1.3.9** (versionCode 10). El panel principal se abre tocando el **logotipo de Sniffies** (insignia ★). Los controles están en ese panel o en la barra inferior; no hay botones flotantes sobre el contenido.
 
 > **Aviso:** esta aplicación es **no oficial** y no está afiliada, respaldada ni relacionada con Sniffies. Sniffies y sus marcas pertenecen a sus respectivos titulares. Úsala bajo tu propia responsabilidad y revisa las condiciones del servicio.
 
@@ -38,7 +38,7 @@ node scripts/build-ios-userscript.mjs ios/Sniffies.user.js
 cp ios/Sniffies.user.js android/app/src/main/assets/userscript.js
 ```
 
-**iPhone / iOS:** instala [`ios/Sniffies.user.js`](ios/Sniffies.user.js) con Userscripts para Safari. Instrucciones paso a paso, varias cuentas con perfiles de Safari y diferencias con Android: [ios/README.md](ios/README.md). Instalación directa: <https://raw.githubusercontent.com/leoniano1996-arch/sniffies-profiles/main/ios/Sniffies.user.js>. El archivo de iOS 1.3.8 incluye Tweaks y Detector de medios y omite el override de GPS local; `scripts/build-ios-userscript.mjs` genera el paquete genérico y no aplica esas adaptaciones de iOS. El bloqueo de anuncios a nivel de red y los perfiles aislados solo existen en Android.
+**iPhone / iOS:** instala [`ios/Sniffies.user.js`](ios/Sniffies.user.js) con Userscripts para Safari. Instrucciones paso a paso, varias cuentas con perfiles de Safari y diferencias con Android: [ios/README.md](ios/README.md). Instalación directa: <https://raw.githubusercontent.com/leoniano1996-arch/sniffies-profiles/main/ios/Sniffies.user.js>. El archivo de iOS 1.3.9 incluye Tweaks y Detector de medios y omite el override de GPS local; `scripts/build-ios-userscript.mjs` genera el paquete genérico y no aplica esas adaptaciones de iOS. El bloqueo de anuncios a nivel de red y los perfiles aislados solo existen en Android.
 
 ### Sistema de scripts y API de complementos
 Consulta la sección común [Script system / Sistema de scripts](#script-system--sistema-de-scripts).
@@ -48,9 +48,12 @@ Este proyecto se distribuye bajo **GNU GPL v3.0** ([LICENSE](LICENSE)). Se eligi
 
 ---
 
+
+**Idioma / Language:** la interfaz que añade la app (panel del logo, Cercanos, Bandeja rápida, Favoritos, Ubicaciones, filtros, fotos, Tweaks y el editor de scripts de Android) está en español e inglés. Por defecto sigue el idioma del dispositivo o del navegador: inglés si empieza por `en`, y español en cualquier otro caso. Para cambiarlo, abre el panel tocando el logotipo de Sniffies y usa el selector **Idioma / Language** (Automático, Español o English). La elección se guarda y se aplica al momento, también en los menús nativos de Android. No cambia los textos propios del sitio de Sniffies.
+
 ## English
 
-Unofficial Android client that loads Sniffies in a WebView and injects modular userscripts. Version **1.3.8** (versionCode 9). Open the main panel by tapping the **Sniffies logo** (★ badge). Controls live in that panel or in the bottom bar; no floating buttons cover the content.
+Unofficial Android client that loads Sniffies in a WebView and injects modular userscripts. Version **1.3.9** (versionCode 10). Open the main panel by tapping the **Sniffies logo** (★ badge). Controls live in that panel or in the bottom bar; no floating buttons cover the content.
 
 > **Disclaimer:** this is an **unofficial** application and is not affiliated with, endorsed by, or connected to Sniffies. Sniffies and its trademarks belong to their respective owners. Use it at your own risk and review the service's terms.
 
@@ -84,7 +87,7 @@ node scripts/build-ios-userscript.mjs ios/Sniffies.user.js
 cp ios/Sniffies.user.js android/app/src/main/assets/userscript.js
 ```
 
-**iPhone / iOS:** install [`ios/Sniffies.user.js`](ios/Sniffies.user.js) with Userscripts for Safari. Step-by-step instructions, multiple accounts via Safari profiles, and differences from Android: [ios/README.md](ios/README.md) (Spanish). Direct install: <https://raw.githubusercontent.com/leoniano1996-arch/sniffies-profiles/main/ios/Sniffies.user.js>. The iOS 1.3.8 file bundles Tweaks and the media detector and leaves out the local GPS override; `scripts/build-ios-userscript.mjs` produces the generic bundle and does not apply those iOS adaptations. Network-level ad blocking and isolated profiles are Android-only.
+**iPhone / iOS:** install [`ios/Sniffies.user.js`](ios/Sniffies.user.js) with Userscripts for Safari. Step-by-step instructions, multiple accounts via Safari profiles, and differences from Android: [ios/README.md](ios/README.md) (Spanish). Direct install: <https://raw.githubusercontent.com/leoniano1996-arch/sniffies-profiles/main/ios/Sniffies.user.js>. The iOS 1.3.9 file bundles Tweaks and the media detector and leaves out the local GPS override; `scripts/build-ios-userscript.mjs` produces the generic bundle and does not apply those iOS adaptations. Network-level ad blocking and isolated profiles are Android-only.
 
 ### Script system and add-on API
 See the shared section [Script system / Sistema de scripts](#script-system--sistema-de-scripts).
@@ -150,3 +153,5 @@ This project is distributed under **GNU GPL v3.0** ([LICENSE](LICENSE)). GPL-3.0
 **EN:** To bundle an add-on, save its file in \`assets/scripts/\`, add an entry to \`manifest.json\` with an order greater than 0, and regenerate the bundles.
 
 **Diagnóstico / Diagnostics:** \`snfDiag()\` en la consola / in the console. See [docs/ADDONS.md](docs/ADDONS.md), [docs/SCRIPTS.md](docs/SCRIPTS.md), and [docs/SELECTORS.md](docs/SELECTORS.md).
+
+**Language / Idioma:** the interface added by the app (logo panel, Nearby, Quick inbox, Favorites, Locations, filters, photos, Tweaks, and the Android script editor) is available in Spanish and English. By default it follows the device or browser language: English if it starts with `en`, otherwise Spanish. To change it, open the panel by tapping the Sniffies logo and use the **Idioma / Language** selector (Automatic, Español, or English). The choice is saved and applied immediately, including in the native Android menus. It does not change Sniffies’ own site text.

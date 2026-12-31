@@ -63,9 +63,9 @@
       var d = new Date(ms);
       var now = new Date();
       if (d.toDateString() === now.toDateString()) {
-        return d.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
+        return d.toLocaleTimeString(SNF.locale ? SNF.locale() : 'es', { hour: '2-digit', minute: '2-digit' });
       }
-      return d.toLocaleDateString('es', { day: '2-digit', month: 'short' });
+      return d.toLocaleDateString(SNF.locale ? SNF.locale() : 'es', { day: '2-digit', month: 'short' });
     } catch (e) { return ''; }
   }
 

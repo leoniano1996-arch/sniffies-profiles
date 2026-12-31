@@ -234,7 +234,7 @@
   }
 
   function fmt(t) {
-    try { return new Date(t).toLocaleString('es', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+    try { return new Date(t).toLocaleString(SNF.locale ? SNF.locale() : 'es', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); }
     catch (e) { return ''; }
   }
 
@@ -317,7 +317,7 @@
   function actions(loc) {
     var choice = window.prompt('Renombrar o escribe BORRAR para eliminar:', loc.name);
     if (choice == null) return;
-    if (choice.trim().toUpperCase() === 'BORRAR') {
+    if (choice.trim().toUpperCase() === 'BORRAR' || choice.trim().toUpperCase() === 'DELETE') {
       list = list.filter(function (x) { return x.id !== loc.id; });
       if (state.activeId === loc.id) state.activeId = '';
       saveList(); saveState(); openSheet();

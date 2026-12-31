@@ -50,6 +50,11 @@ class SnfBridge(
     }
 
     @JavascriptInterface
+    fun setUiLang(pref: String) {
+        UiLang.setPref(context, pref)
+    }
+
+    @JavascriptInterface
     fun toast(message: String) {
         main.post { Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }
     }
