@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         Copiar, pegar y reset
-// @summary      Copia o pega los fijados y restablece los ajustes.
-// @description  Añade al panel los botones copiar, pegar y reset. Copiar pone el JSON de snf.pins.v1 en el portapapeles; pegar lo reemplaza; reset borra ajustes y filtros. Depende de Núcleo.
+// @name         Copiar, pegar y restaurar
+// @summary      Copia o pega los fijados y restaura los ajustes.
+// @description  Añade al panel los botones copiar, pegar y restaurar. Copiar pone el JSON de snf.pins.v1 en el portapapeles; pegar lo reemplaza; restaurar borra ajustes y filtros. Depende de Núcleo.
 // @version      1.3.8
 // ==/UserScript==
 (function () {
@@ -12,12 +12,12 @@
   function mount() {
     if (added || !document.getElementById('snf-actions')) return;
     added = true;
-    SNF.addPanelItem('copiar', function () {
+    SNF.addPanelItem('Copiar', function () {
       var pins = SNF.storage.get('snf.pins.v1', {});
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(JSON.stringify(pins));
       SNF.toast('Fijados copiados');
     }, { id: 'copy-pins' });
-    SNF.addPanelItem('pegar', function () {
+    SNF.addPanelItem('Pegar', function () {
       var t = prompt('Pega el JSON de fijados:');
       if (!t) return;
       try {
@@ -27,7 +27,7 @@
         SNF.refresh();
       } catch (e) { SNF.toast('JSON inválido'); }
     }, { id: 'paste-pins' });
-    SNF.addPanelItem('reset', function () {
+    SNF.addPanelItem('Restaurar', function () {
       SNF.storage.set('snf.settings.v1', {});
       SNF.storage.set('snf.filter.v1', { search: '', out: '', keep: '' });
       SNF.toast('Ajustes restablecidos. Recarga para verlos.');

@@ -51,6 +51,8 @@ object UiLang {
         "Perfiles cercanos" to "Nearby profiles",
         "Bandeja rápida" to "Quick inbox",
         "Copiar, pegar y reset" to "Copy, paste and reset",
+        "Copiar, pegar y restaurar" to "Copy, paste and reset",
+        "Copia o pega los fijados y restaura los ajustes." to "Copies or pastes pins and resets settings.",
         "Archivo de chats" to "Chat archive",
         "Historial" to "History",
         "Ubicaciones" to "Locations",

@@ -103,7 +103,7 @@
     {
       "id": "tools",
       "file": "95-tools.js",
-      "name": "Copiar, pegar y reset",
+      "name": "Copiar, pegar y restaurar",
       "order": 95,
       "enabled": true
     },

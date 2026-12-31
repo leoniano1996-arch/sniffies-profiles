@@ -54,6 +54,6 @@ No incluye «Sniffies Full Suite» (sin licencia).
 ## Licencia
 GPL-3.0, igual que el resto del repositorio. Native Spacing y Detector de Mídia conservan su licencia MIT.
 
-## Idioma / Language
+## Idioma
 
-La interfaz añadida está en español e inglés. Por defecto usa el idioma del navegador (inglés si empieza por `en`; si no, español). En el panel del logotipo, el selector **Idioma / Language** permite elegir Automático, Español o English; se guarda y se aplica al momento. No traduce los textos propios de Sniffies.
+La interfaz añadida está en español e inglés. Por defecto usa el idioma del navegador (inglés si empieza por `en`; si no, español). En el panel del logotipo, el selector **Idioma** permite elegir Automático, Español o Inglés; se guarda y se aplica al momento. No traduce los textos propios de Sniffies.

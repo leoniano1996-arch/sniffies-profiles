@@ -655,6 +655,14 @@
     'Pega el JSON de fijados:': 'Paste the pinned chats JSON:',
     'JSON inválido': 'Invalid JSON',
     'Ajustes restablecidos. Recarga para verlos.': 'Settings reset. Reload to see them.',
+    'Idioma': 'Language',
+    'Automático': 'Automatic',
+    'Español': 'Spanish',
+    'Inglés': 'English',
+    'Copiar': 'Copy',
+    'Pegar': 'Paste',
+    'Restaurar': 'Reset',
+    'reset': 'reset',
     'copiar': 'copy',
     'pegar': 'paste',
     'Archivo de chats': 'Chat archive',
@@ -763,6 +771,7 @@
     'Waiting for the map… Zoom once if the map is already loaded.': 'Esperando el mapa… Haz zoom una vez si el mapa ya está cargado.',
     'Waiting for map movement to finish…': 'Esperando a que termine el movimiento del mapa…',
     'Enable “Allow spacing at any zoom” to refresh here.': 'Activa «Allow spacing at any zoom» para actualizar aquí.',
+    'reset': 'Restaurar',
     'Allow spacing at any zoom': 'Permitir espaciado en cualquier zoom',
     'Click to open; drag to reposition': 'Toca para abrir; arrastra para mover',
     'Collapse panel; tweaks keep running': 'Contraer el panel; los ajustes siguen activos',
@@ -881,6 +890,21 @@
     var st = textState.get(node);
     var src = (st && (cur === st.applied || cur === st.src)) ? st.src : cur;
     var out = currentLang === 'en' ? translateString(src, 'en') : translateString(src, 'es');
+    var pe = node.parentElement;
+    if (pe && pe.tagName === 'SPAN' && pe.parentElement && pe.parentElement.className === 'snf-nb-stat') {
+      var statLabels = {
+        age: ['Edad', 'Age'], height: ['Altura', 'Height'], weight: ['Peso', 'Weight'],
+        bodyType: ['Complexión', 'Body type'], position: ['Posición', 'Position'],
+        ethnicity: ['Etnia', 'Ethnicity'], bodyHair: ['Vello corporal', 'Body hair'],
+        tribes: ['Tribus', 'Tribes'], relationship: ['Relación', 'Relationship'],
+        relationshipStatus: ['Relación', 'Relationship status'], lookingFor: ['Busca', 'Looking for'],
+        hivStatus: ['Estado de VIH', 'HIV status'], lastTested: ['Última prueba', 'Last tested'],
+        prep: ['PrEP', 'PrEP'], size: ['Tamaño', 'Size'], cut: ['Circuncisión', 'Circumcision'],
+        host: ['Recibe en casa', 'Host'], stats: ['Datos', 'Stats']
+      };
+      var key = src.trim();
+      if (Object.prototype.hasOwnProperty.call(statLabels, key)) out = statLabels[key][currentLang === 'en' ? 1 : 0];
+    }
     if (cur !== out) node.nodeValue = out;
     textState.set(node, { src: src, applied: out });
   }
@@ -947,11 +971,11 @@
       box.id = 'snf-lang';
       box.className = 'snf-section';
       var h = document.createElement('h4');
-      h.textContent = 'Idioma / Language';
+      h.textContent = 'Idioma';
       var sel = document.createElement('select');
       sel.id = 'snf-lang-select';
-      sel.setAttribute('aria-label', 'Idioma / Language');
-      [['auto', 'Automático / Automatic'], ['es', 'Español'], ['en', 'English']].forEach(function (o) {
+      sel.setAttribute('aria-label', 'Idioma');
+      [['auto', 'Automático'], ['es', 'Español'], ['en', 'Inglés']].forEach(function (o) {
         var op = document.createElement('option');
         op.value = o[0];
         op.textContent = o[1];
