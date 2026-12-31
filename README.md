@@ -38,7 +38,7 @@ node scripts/build-ios-userscript.mjs ios/Sniffies.user.js
 cp ios/Sniffies.user.js android/app/src/main/assets/userscript.js
 ```
 
-En iOS, instala `ios/Sniffies.user.js` en un gestor de userscripts compatible (por ejemplo, Userscripts para Safari). El bloqueo de anuncios a nivel de red y los perfiles aislados solo existen en Android.
+**iPhone / iOS:** instala [`ios/Sniffies.user.js`](ios/Sniffies.user.js) con Userscripts para Safari. Instrucciones paso a paso, varias cuentas con perfiles de Safari y diferencias con Android: [ios/README.md](ios/README.md). Instalación directa: <https://raw.githubusercontent.com/leoniano1996-arch/sniffies-profiles/main/ios/Sniffies.user.js>. El archivo de iOS 1.3.8 incluye Tweaks y Detector de medios y omite el override de GPS local; `scripts/build-ios-userscript.mjs` genera el paquete genérico y no aplica esas adaptaciones de iOS. El bloqueo de anuncios a nivel de red y los perfiles aislados solo existen en Android.
 
 ### Sistema de scripts y API de complementos
 Consulta la sección común [Script system / Sistema de scripts](#script-system--sistema-de-scripts).
@@ -84,7 +84,7 @@ node scripts/build-ios-userscript.mjs ios/Sniffies.user.js
 cp ios/Sniffies.user.js android/app/src/main/assets/userscript.js
 ```
 
-On iOS, install `ios/Sniffies.user.js` with a compatible userscript manager (for example, Userscripts for Safari). Network-level ad blocking and isolated profiles are Android-only.
+**iPhone / iOS:** install [`ios/Sniffies.user.js`](ios/Sniffies.user.js) with Userscripts for Safari. Step-by-step instructions, multiple accounts via Safari profiles, and differences from Android: [ios/README.md](ios/README.md) (Spanish). Direct install: <https://raw.githubusercontent.com/leoniano1996-arch/sniffies-profiles/main/ios/Sniffies.user.js>. The iOS 1.3.8 file bundles Tweaks and the media detector and leaves out the local GPS override; `scripts/build-ios-userscript.mjs` produces the generic bundle and does not apply those iOS adaptations. Network-level ad blocking and isolated profiles are Android-only.
 
 ### Script system and add-on API
 See the shared section [Script system / Sistema de scripts](#script-system--sistema-de-scripts).
