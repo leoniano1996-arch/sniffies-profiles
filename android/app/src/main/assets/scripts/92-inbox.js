@@ -510,6 +510,16 @@
       }
       body.appendChild(row);
     });
+    if (hasMoreConvos && conversations.length) {
+      var moreConvos = document.createElement('button');
+      moreConvos.type = 'button';
+      moreConvos.className = 'snf-ib-btn';
+      moreConvos.id = 'snf-ib-more-convos';
+      moreConvos.textContent = loadingMoreConvos ? 'Cargando…' : 'Cargar conversaciones anteriores';
+      moreConvos.disabled = !!loadingMoreConvos;
+      moreConvos.onclick = function () { loadMoreConversations(); };
+      body.appendChild(moreConvos);
+    }
   }
 
   function openSheet(targetUserId) {

@@ -4,7 +4,7 @@
 
 ## Español
 
-Cliente no oficial para Android que carga Sniffies en un WebView e inyecta userscripts modulares. Versión **1.4.2** (versionCode 13). El panel principal se abre tocando el **logotipo de Sniffies** (insignia ★). Los controles están en ese panel o en la barra inferior; no hay botones flotantes sobre el contenido.
+Cliente no oficial para Android que carga Sniffies en un WebView e inyecta userscripts modulares. Versión **1.4.3** (versionCode 14). El panel principal se abre tocando el **logotipo de Sniffies** (insignia ★). Los controles están en ese panel o en la barra inferior; no hay botones flotantes sobre el contenido.
 
 **Idioma:** la interfaz que añade la app (panel del logo, Cercanos, Bandeja rápida, Favoritos, Ubicaciones, filtros, fotos, Tweaks y el editor de scripts de Android) está en español e inglés. Por defecto sigue el idioma del dispositivo o del navegador: inglés si empieza por `en`, y español en cualquier otro caso. Para cambiarlo, abre el panel tocando el logotipo de Sniffies y usa el selector **Idioma** (Automático, Español o Inglés). La elección se guarda y se aplica al momento, también en los menús nativos de Android. No cambia los textos propios del sitio de Sniffies.
 
@@ -61,7 +61,7 @@ Este proyecto se distribuye bajo **GNU GPL v3.0** ([LICENSE](LICENSE)). Se eligi
 
 ## English
 
-Unofficial Android client that loads Sniffies in a WebView and injects modular userscripts. Version **1.4.2** (versionCode 13). Open the main panel by tapping the **Sniffies logo** (★ badge). Controls live in that panel or in the bottom bar; no floating buttons cover the content.
+Unofficial Android client that loads Sniffies in a WebView and injects modular userscripts. Version **1.4.3** (versionCode 14). Open the main panel by tapping the **Sniffies logo** (★ badge). Controls live in that panel or in the bottom bar; no floating buttons cover the content.
 
 **Language:** the interface added by the app (logo panel, Nearby, Quick inbox, Favorites, Locations, filters, photos, Tweaks, and the Android script editor) is available in Spanish and English. By default it follows the device or browser language: English if it starts with `en`, otherwise Spanish. To change it, open the panel by tapping the Sniffies logo and use the **Language** selector (Automatic, Spanish, or English). The choice is saved and applied immediately, including in the native Android menus. It does not change Sniffies’ own site text.
 

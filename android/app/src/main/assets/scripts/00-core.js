@@ -8,7 +8,7 @@
   'use strict';
   if (window.SNF && window.SNF.version) return;
 
-  var VERSION = '1.4.2';
+  var VERSION = '1.4.3';
   var HOST = location.hostname;
   var LOCAL = HOST === 'localhost' || HOST === '127.0.0.1';
   var REMOTE = /(^|\.)sniffies\.com$/.test(HOST);
@@ -700,6 +700,7 @@
     'Solo lectura · no marca mensajes como leídos': 'Read only · does not mark messages as read',
     'Abrir chat de Sniffies': 'Open Sniffies chat',
     'Cargar anteriores': 'Load older',
+    'Cargar conversaciones anteriores': 'Load older conversations',
     'Cargando mensajes…': 'Loading messages…',
     'No se pudieron cargar los mensajes.': 'Could not load messages.',
     'Sin mensajes cargados.': 'No messages loaded.',
