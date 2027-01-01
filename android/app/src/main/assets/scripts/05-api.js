@@ -2,7 +2,7 @@
 // @name         API compartida
 // @summary      Cliente interno seguro para los endpoints de Sniffies dentro del WebView con sesión iniciada.
 // @description  Aprende el host API del tráfico del propio sitio (lista blanca estricta de hosts y endpoints), observa fetch y XMLHttpRequest una sola vez sin leer ni exportar cookies, gestiona timeout, deduplicación, concurrencia máxima de 2, 401/205 y backoff en 403/429. Normaliza respuestas planas y anidadas y comparte el directorio de perfiles con Fijados, Favoritos, Chateados y Archivo. Depende de Núcleo.
-// @version      1.4.0
+// @version      1.4.1
 // ==/UserScript==
 (function () {
   'use strict';
@@ -24,9 +24,41 @@
     'POST:/api/advanced-filter/search': true,
     'POST:/api/user/full': true,
     'POST:/api/authenticate/current': true,
+    'GET:/api/authenticate/current': true,
     'GET:/api/v2/post-authentication/chat-data': true,
-    'GET:/api/messages': true
+    'GET:/api/v2/refresh/chat-data': true,
+    'POST:/api/conversations/more': true,
+    'GET:/api/messages': true,
+    'POST:/api/messages/updates': true,
+    'GET:/api/conversation/visitor': true,
+    'GET:/api/v2/notifications': true,
+    'GET:/api/place/favorites': true,
+    'GET:/api/place/metadata': true,
+    'GET:/aapi/place-and-place-list': true,
+    'GET:/api/city/search/coordinates': true,
+    'GET:/api/clinics': true,
+    'GET:/aapi/group/id': true,
+    'GET:/aapi/group-and-group-list/id': true,
+    'GET:/api/visitor/current/subscription': true,
+    'GET:/api/visitor/current/subscription-latest': true,
+    'GET:/api/video-allotments/get-user-allotments': true,
+    'GET:/api/v2/human-verification/status': true
   };
+  var ALLOWED_GET_PATTERNS = [
+    /^\/api\/city\/[A-Za-z0-9_-]{1,64}$/,
+    /^\/aapi\/places\/[A-Za-z0-9_-]{1,64}(?:\/[A-Za-z0-9_%-]{1,64}){1,2}$/,
+    /^\/aapi\/groups\/[A-Za-z0-9_-]{1,64}(?:\/[A-Za-z0-9_%-]{1,64}){0,2}$/,
+    /^\/aapi\/global-message\/[A-Za-z0-9_-]{1,64}$/
+  ];
+  function isEndpointAllowed(m, cleanPath) {
+    if (ALLOWED_ENDPOINTS[m + ':' + cleanPath]) return true;
+    if (m === 'GET' && cleanPath.indexOf('..') < 0) {
+      for (var i = 0; i < ALLOWED_GET_PATTERNS.length; i++) {
+        if (ALLOWED_GET_PATTERNS[i].test(cleanPath)) return true;
+      }
+    }
+    return false;
+  }
   var OBSERVED_PATHS = [
     '/api/authenticate/current',
     '/api/v2/post-authentication/chat-data',
@@ -41,13 +73,16 @@
   var accountType = 'free';
   var backoffUntil = 0;
   var backoffMs = 15000;
+  var lastRequestAt = 0;
+  var recentReqs = [];
+  var pumpTimer = null;
+  var responseCache = {};
   var inFlight = {};
   var queue = [];
   var activeCount = 0;
-  var MAX_CONCURRENT = 2;
   var observers = [];
   var directory = {};
-  var cache = { session: SNF.session, auth: null, inbox: null, inboxAt: 0, nearby: null, nearbyAt: 0, nearbyKey: '', profiles: {}, threads: {} };
+  var cache = { session: SNF.session, auth: null, inbox: null, inboxAt: 0, nearby: null, nearbyAt: 0, nearbyKey: '', profiles: {}, threads: {}, blocked: [] };
 
   function clearCaches() {
     photoGeneration++;
@@ -63,6 +98,8 @@
     cache.nearbyKey = '';
     cache.profiles = {};
     cache.threads = {};
+    cache.blocked = [];
+    responseCache = {};
     directory = {};
   }
 
@@ -105,7 +142,6 @@
 
   function emitObserved(path, url, data, status) {
     if (!data || typeof data !== 'object') return;
-    if (isSafeMode()) return;
     if (path === '/api/authenticate/current') {
       if (status === 205) { clearCaches(); return; }
       ingestAuth(data);
@@ -879,16 +915,79 @@
     };
   }
 
+  function detectUnits(data) {
+    try {
+      var u = (data && data.user) || (data && data.visitor) || data || {};
+      var d = (u && u.data) || {};
+      var prefs = d.preferences || d.settings || u.preferences || u.settings || data.settings || {};
+      var raw = pick(prefs, ['distanceUnit', 'distanceUnits', 'units', 'unit', 'measurementSystem']) ||
+        pick(d, ['distanceUnit', 'units', 'measurementSystem']) ||
+        pick(u, ['distanceUnit', 'units', 'measurementSystem']) || '';
+      if (typeof prefs.metric === 'boolean') return prefs.metric ? 'km' : 'mi';
+      if (typeof d.useMetric === 'boolean') return d.useMetric ? 'km' : 'mi';
+      var s = String(raw || '').toLowerCase();
+      if (s === 'km' || s === 'kilometers' || s === 'metric' || s === 'm') return 'km';
+      if (s === 'mi' || s === 'miles' || s === 'imperial' || s === 'ft') return 'mi';
+      var cc = String(pick(u, ['country', 'countryCode']) || pick(d, ['country', 'countryCode']) || '').toUpperCase();
+      if (cc && cc !== 'US' && cc !== 'GB' && cc !== 'UK') return 'km';
+    } catch (e) {}
+    return 'mi';
+  }
+
   function ingestAuth(data) {
     if (!data || typeof data !== 'object') return;
-    var uid = data._id || (data.user && data.user._id) || (data.visitor && data.visitor._id) || '';
+    var u = data.user || data.visitor || data;
+    var d = (u && u.data && typeof u.data === 'object') ? u.data : {};
+    var prof = (d.profile && typeof d.profile === 'object') ? d.profile : ((u && u.profile && typeof u.profile === 'object') ? u.profile : {});
+    var uid = data._id || (u && u._id) || (data.visitor && data.visitor._id) || '';
     if (uid) {
       if (myId && myId !== uid) clearCaches();
       myId = String(uid);
     }
-    var acc = data.accountType || (data.user && data.user.data && data.user.data.accountType);
+    var acc = data.accountType || d.accountType || (u && u.accountType);
     if (acc) accountType = String(acc).toLowerCase();
-    cache.auth = { id: myId, accountType: accountType, raw: data };
+    var name = pick(u, ['name', 'displayName', 'username']) || pick(prof, ['name', 'displayName', 'username']) || pick(d, ['name', 'displayName', 'username']) || '';
+    var country = String(pick(u, ['country', 'countryCode']) || pick(d, ['country', 'countryCode']) || prof.countryCode || '');
+    var coords = extractCoords(u, d, prof);
+    var isPlus = /plus|pro|premium|paid|vip/i.test(accountType) || !!(d.isPlus || u.isPlus || data.isPlus);
+    cache.auth = {
+      id: myId,
+      name: String(name || ''),
+      accountType: accountType,
+      isPlus: isPlus,
+      units: detectUnits(data),
+      online: isOnlineFrom(u, d),
+      lastActive: pick(u, ['lastActive']) || d.connectUpdateTime || '',
+      country: country,
+      coords: coords,
+      raw: data
+    };
+  }
+
+  function formatDistance(miles) {
+    if (miles == null || !isFinite(Number(miles))) return '';
+    var val = Number(miles);
+    var u = (cache.auth && cache.auth.units) || 'mi';
+    if (u === 'km') {
+      var km = Math.round(val * 1.60934 * 10) / 10;
+      return km < 0.2 ? (Math.round(val * 1609.34) + ' m') : (km + ' km');
+    }
+    var mi = Math.round(val * 10) / 10;
+    return mi + ' mi';
+  }
+
+  function formatLastSeen(ts, online) {
+    var en = SNF.lang && SNF.lang() === 'en';
+    if (online) return en ? 'Online' : 'En línea';
+    var ms = parseDateMs(ts);
+    if (!ms) return '';
+    var diffMin = Math.max(0, Math.round((Date.now() - ms) / 60000));
+    if (diffMin < 2) return en ? 'Active now' : 'Activo ahora';
+    if (diffMin < 60) return en ? (diffMin + 'm ago') : ('Hace ' + diffMin + ' min');
+    var h = Math.round(diffMin / 60);
+    if (h < 24) return en ? (h + 'h ago') : ('Hace ' + h + ' h');
+    var days = Math.round(h / 24);
+    return en ? (days + 'd ago') : ('Hace ' + days + ' d');
   }
 
   function ingestInboxVisitors(data) {
@@ -981,8 +1080,28 @@
     if (Array.isArray(cd.userIdsForChatHistoryFilter)) {
       cd.userIdsForChatHistoryFilter.forEach(function (id) { if (id) chattedIds[String(id)] = chattedIds[String(id)] || Date.now(); });
     }
+    var blockedOut = [];
+    var blockedSeen = {};
+    var rawBlocked = (data && (data.blockedUsers || data.blockedUserIds || data.blocks)) || (cd && (cd.blockedUsers || cd.blockedUserIds)) || [];
+    if (Array.isArray(rawBlocked)) {
+      rawBlocked.forEach(function (b) {
+        var bid = typeof b === 'string' ? b : String((b && (b._id || b.id || b.userId || b.blockedUserId)) || '');
+        if (!bid || blockedSeen[bid]) return;
+        blockedSeen[bid] = true;
+        var bp = (typeof b === 'object' && b) ? normalizeProfile(b) : null;
+        if (bp) rememberPerson(bp);
+        var info = bp || visitors[bid] || directory[bid] || null;
+        blockedOut.push({
+          id: bid,
+          name: (info && info.name) || ('Perfil ' + bid.slice(-4)),
+          avatar: (info && info.avatar) || knownPhoto(bid, '')
+        });
+      });
+    }
+    cache.blocked = blockedOut;
     return {
       conversations: merged,
+      blocked: blockedOut,
       chattedIds: chattedIds,
       pinnedForLaterUserIds: Array.isArray(cd.pinnedForLaterUserIds) ? cd.pinnedForLaterUserIds.slice() : [],
       blockedCount: (data && data.blockedVisitorPairs && data.blockedVisitorPairs.blockedUserCount) || 0
@@ -1022,34 +1141,41 @@
     return out;
   }
 
-  var SAFE_KEY = 'snf.safeMode.v1';
-  var HEALTH_KEY = 'snf.apiHealth.v1:' + String(SNF.session || 'local');
-  var safeMemory = false;
-  var endpointHealth = {};
-  var activeControllers = [];
+  var SAFE_KEY = 'snf.safeMode.v2';
+  var HEALTH_KEY = 'snf.apiHealth.v1';
+  var safeMemory = null;
   var healthListeners = [];
-  var healthNotifyQueued = false;
-
+  var activeControllers = [];
+  var endpointHealth = {};
   try {
-    var savedHealth = JSON.parse(sessionStorage.getItem(HEALTH_KEY) || '{}');
-    if (savedHealth && typeof savedHealth === 'object' && !Array.isArray(savedHealth)) endpointHealth = savedHealth;
+    var savedHealth = sessionStorage.getItem(HEALTH_KEY);
+    if (savedHealth) endpointHealth = JSON.parse(savedHealth) || {};
   } catch (e) {}
 
-  var GUARD_D = {
-    'La API cambió; usando la página': 'The API changed; using the page',
+  var GUARD_TEXT = {
     'Modo seguro': 'Safe mode',
-    'Modo seguro activado: solo funciones visuales.': 'Safe mode is on: visual features only.',
-    'Detiene las llamadas a la API de estos scripts y deja solo las funciones visuales.': 'Stops these scripts from calling the API and leaves only visual features.',
-    'Mostrando contenido de la página': 'Showing content from the page',
-    'Tocar para ver': 'Tap to view'
+    'Protege la API con límite de ritmo, caché, pausa ante errores y respaldo de la página. Todas las funciones de API siguen activas.': 'Protects API calls with rate limits, caching, error pauses, and page fallback. All API features stay enabled.',
+    'API activa · Modo seguro': 'API active · Safe mode',
+    'API activa · Sin límite extra': 'API active · No extra limit',
+    'API en pausa hasta ': 'API paused until ',
+    'API con respaldo de página': 'API with page fallback',
+    'La API cambió; usando la página': 'The API changed; using the page',
+    'API en pausa temporal; usando la página': 'API temporarily paused; using the page',
+    'Mostrando contenido de la página': 'Showing page content'
   };
-  if (SNF.addTranslations) SNF.addTranslations(GUARD_D);
-
+  if (SNF.addTranslations) SNF.addTranslations(GUARD_TEXT);
   function gl(es) {
+    var en = SNF.lang && SNF.lang() === 'en';
+    return en && GUARD_TEXT[es] ? GUARD_TEXT[es] : es;
+  }
+
+  function formatClock(ms) {
     try {
-      if (SNF.lang && SNF.lang() === 'en') return GUARD_D[es] || es;
-    } catch (e) {}
-    return es;
+      var d = new Date(ms);
+      var h = String(d.getHours()).padStart(2, '0');
+      var m = String(d.getMinutes()).padStart(2, '0');
+      return h + ':' + m;
+    } catch (e) { return ''; }
   }
 
   function isSafeMode() {
@@ -1058,21 +1184,27 @@
         return !!window.SnfBridge.isSafeMode();
       }
     } catch (e) {}
+    if (safeMemory != null) return safeMemory;
     try {
-      var v = localStorage.getItem(SAFE_KEY);
-      if (v != null) return v === 'true';
-    } catch (e) {}
-    return safeMemory;
+      var raw = localStorage.getItem(SAFE_KEY);
+      if (raw == null) {
+        // Migration from 1.4.0 (snf.safeMode.v1): default to Safe Mode ON + API ON.
+        localStorage.setItem(SAFE_KEY, '1');
+        safeMemory = true;
+        return true;
+      }
+      safeMemory = raw !== '0';
+      return safeMemory;
+    } catch (e) {
+      return true;
+    }
   }
 
   function notifyHealth() {
-    if (healthNotifyQueued) return;
-    healthNotifyQueued = true;
-    setTimeout(function () {
-      healthNotifyQueued = false;
-      drawSafeMode(true);
-      healthListeners.forEach(function (cb) { try { cb(); } catch (e) {} });
-    }, 0);
+    drawSafeMode(true);
+    healthListeners.slice().forEach(function (cb) {
+      try { cb(); } catch (e) {}
+    });
   }
 
   function saveHealth() {
@@ -1080,23 +1212,23 @@
   }
 
   function healthOf(key) {
-    if (!endpointHealth[key] || typeof endpointHealth[key] !== 'object') endpointHealth[key] = { errors: 0, unavailable: false, reason: '' };
+    if (!endpointHealth[key]) endpointHealth[key] = { errors: 0, unavailable: false, status: 0, reason: '' };
     return endpointHealth[key];
   }
 
   function unavailable(method, path) {
-    var h = endpointHealth[String(method).toUpperCase() + ':' + String(path).split('?')[0]];
-    return !!(h && h.unavailable);
+    var key = String(method || 'GET').toUpperCase() + ':' + String(path || '').split('?')[0];
+    return !!(endpointHealth[key] && endpointHealth[key].unavailable);
+  }
+
+  function anyUnavailable() {
+    return Object.keys(endpointHealth).some(function (k) { return endpointHealth[k] && endpointHealth[k].unavailable; });
   }
 
   function changedError(status) {
     return { ok: false, status: status || 0, apiChanged: true, code: 'api-changed', message: gl('La API cambió; usando la página') };
   }
-  function safeError() {
-    return { ok: false, status: 0, safeMode: true, code: 'safe-mode', message: gl('Modo seguro activado: solo funciones visuales.') };
-  }
   function blockedResult(key) {
-    if (isSafeMode()) return safeError();
     var h = endpointHealth[key];
     if (h && h.unavailable) return changedError(h.status);
     return null;
@@ -1110,8 +1242,7 @@
     }
     if (h.unavailable) return Object.assign({}, result, changedError(result.status));
     var status = result.status || 0;
-    // Being logged out is not evidence that the API changed.
-    if (result.authRequired) return result;
+    if (result.authRequired || result.rateLimited) return result;
     h.errors = (h.errors || 0) + 1;
     if (status === 404 || status === 410 || result.unexpectedShape || h.errors >= 3) {
       h.unavailable = true;
@@ -1134,9 +1265,9 @@
   }
   function expectedShape(method, path, data) {
     if (method === 'PUT' && path === '/api/visitor/current/location') return data == null || obj(data) || typeof data === 'boolean';
-    if (!obj(data)) return false;
+    if (!obj(data) && !Array.isArray(data)) return false;
     if (path === '/api/authenticate/current') {
-      return !!(data._id || (obj(data.user) && data.user._id) || (obj(data.visitor) && data.visitor._id));
+      return obj(data) && !!(data._id || (obj(data.user) && data.user._id) || (obj(data.visitor) && data.visitor._id));
     }
     if (path === '/api/v2/post-authentication/chat-data') {
       var cd = data.conversationData;
@@ -1148,17 +1279,17 @@
       return all.every(function (c) { return obj(c) && !!(c._id || c.id); });
     }
     if (path === '/api/messages') {
-      return Array.isArray(data.messages) && data.messages.every(function (m) {
+      return obj(data) && Array.isArray(data.messages) && data.messages.every(function (m) {
         return obj(m) && !!(m._id || m.id) && (m.author != null || m.userIdFrom != null);
       });
     }
     if (path === '/api/advanced-filter/search') {
-      return obj(data.result) && Array.isArray(data.result.nearbyUsers) &&
+      return obj(data) && obj(data.result) && Array.isArray(data.result.nearbyUsers) &&
         data.result.nearbyUsers.every(function (p) { return profileShape(p); });
     }
     if (path === '/api/user/full') return profileShape(data);
     if (path === '/api/visitor/current/location') {
-      if (!Object.prototype.hasOwnProperty.call(data, 'location')) return false;
+      if (!obj(data) || !Object.prototype.hasOwnProperty.call(data, 'location')) return false;
       if (data.location == null) return true;
       return obj(data.location) && Array.isArray(data.location.coordinates) && data.location.coordinates.length >= 2;
     }
@@ -1168,18 +1299,49 @@
   function setSafeMode(on) {
     on = !!on;
     safeMemory = on;
-    try { localStorage.setItem(SAFE_KEY, on ? 'true' : 'false'); } catch (e) {}
+    try { localStorage.setItem(SAFE_KEY, on ? '1' : '0'); } catch (e) {}
     try {
       if (!window.__SNF_IOS_BUNDLE__ && window.SnfBridge && typeof window.SnfBridge.setSafeMode === 'function') {
         window.SnfBridge.setSafeMode(on);
       }
     } catch (e) {}
-    if (on) {
-      activeControllers.slice().forEach(function (c) { try { c.abort(); } catch (e) {} });
-    }
     lastSafe = on;
     notifyHealth();
     return on;
+  }
+
+  function apiStatusInfo() {
+    var now = Date.now();
+    recentReqs = recentReqs.filter(function (t) { return now - t < 60000; });
+    var paused = now < backoffUntil;
+    var degraded = anyUnavailable();
+    var safe = isSafeMode();
+    var text, tone;
+    if (paused) {
+      text = gl('API en pausa hasta ') + formatClock(backoffUntil);
+      tone = 'warn';
+    } else if (degraded) {
+      text = gl('API con respaldo de página');
+      tone = 'warn';
+    } else if (safe) {
+      text = gl('API activa · Modo seguro');
+      tone = 'ok';
+    } else {
+      text = gl('API activa · Sin límite extra');
+      tone = 'info';
+    }
+    return {
+      safeMode: safe,
+      paused: paused,
+      pausedUntil: paused ? backoffUntil : 0,
+      pausedUntilText: paused ? formatClock(backoffUntil) : '',
+      degraded: degraded,
+      activeCount: activeCount,
+      queued: queue.length,
+      requestsLastMin: recentReqs.length,
+      text: text,
+      tone: tone
+    };
   }
 
   var lastSafe = null;
@@ -1188,19 +1350,24 @@
     var panel = document.getElementById('snf-panel');
     if (!panel) return;
     var on = isSafeMode();
+    var st = apiStatusInfo();
     var label = gl('Modo seguro');
-    var desc = gl('Detiene las llamadas a la API de estos scripts y deja solo las funciones visuales.');
-    var sig = [on, label].join('|');
-
-    if (!document.getElementById('snf-safe-style')) {
-      var st = document.createElement('style');
-      st.id = 'snf-safe-style';
-      st.textContent =
-        '#snf-panel #snf-safe-mode{box-sizing:border-box;display:flex;align-items:flex-start;gap:8px;margin:0 0 10px;padding:8px 9px;border:1px solid rgba(255,255,255,.13);border-radius:11px;background:rgba(7,16,30,.45);color:#d4d9e4;font-size:13px;cursor:pointer;min-width:0}' +
+    var desc = gl('Protege la API con límite de ritmo, caché, pausa ante errores y respaldo de la página. Todas las funciones de API siguen activas.');
+    var sig = [on, label, st.text, st.tone].join('|');
+    if (!document.getElementById('snf-safe-mode-style')) {
+      var style = document.createElement('style');
+      style.id = 'snf-safe-mode-style';
+      style.textContent =
+        '#snf-panel #snf-safe-mode{box-sizing:border-box;display:flex;align-items:flex-start;gap:8px;margin:0 0 10px;padding:8px 9px;border:1px solid rgba(255,255,255,.13);border-radius:11px;background:rgba(7,16,30,.48);color:#d4d9e4;cursor:pointer}' +
         '#snf-panel #snf-safe-mode input{width:18px;height:18px;margin:1px 0 0;padding:0;flex:none;accent-color:#e6c98a}' +
-        '#snf-safe-mode .snf-safe-desc{display:block;font-size:11px;line-height:1.35;color:#aebcd0;margin-top:2px}' +
-        '.snf-api-notice{box-sizing:border-box;flex:none;margin:8px 12px 0;padding:7px 10px;border:1px solid rgba(230,201,138,.4);border-radius:8px;background:rgba(230,201,138,.1);color:#e6c98a;font-size:12px;line-height:1.4}';
-      (document.head || document.documentElement).appendChild(st);
+        '#snf-safe-mode .snf-safe-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}' +
+        '#snf-safe-mode .snf-safe-pill{display:inline-block;padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:600;letter-spacing:.15px}' +
+        '#snf-safe-mode .snf-safe-pill.ok{background:rgba(56,211,159,.14);color:#6be6b9;border:1px solid rgba(56,211,159,.35)}' +
+        '#snf-safe-mode .snf-safe-pill.info{background:rgba(75,132,230,.18);color:#9cc2ff;border:1px solid rgba(75,132,230,.4)}' +
+        '#snf-safe-mode .snf-safe-pill.warn{background:rgba(255,204,0,.14);color:#ffd54f;border:1px solid rgba(255,204,0,.4)}' +
+        '#snf-safe-mode .snf-safe-desc{display:block;font-size:11px;line-height:1.35;color:#aebcd0;margin-top:3px}' +
+        '.snf-api-notice{padding:7px 12px;background:rgba(255,204,0,.12);border-bottom:1px solid rgba(255,204,0,.32);color:#ffd54f;font-size:12px;line-height:1.35}';
+      (document.head || document.documentElement).appendChild(style);
     }
     if (!safeRow) {
       safeRow = document.createElement('label');
@@ -1212,12 +1379,21 @@
       input.setAttribute('role', 'switch');
       input.onchange = function () { setSafeMode(input.checked); };
       var box = document.createElement('span');
-      var title = document.createElement('span');
+      box.style.minWidth = '0';
+      box.style.flex = '1';
+      var head = document.createElement('span');
+      head.className = 'snf-safe-head';
+      var title = document.createElement('strong');
       title.className = 'snf-safe-title';
-      var sub = document.createElement('span');
-      sub.className = 'snf-safe-desc';
-      box.appendChild(title);
-      box.appendChild(sub);
+      title.style.fontSize = '13px';
+      var pill = document.createElement('span');
+      pill.className = 'snf-safe-pill ok';
+      head.appendChild(title);
+      head.appendChild(pill);
+      var d = document.createElement('span');
+      d.className = 'snf-safe-desc';
+      box.appendChild(head);
+      box.appendChild(d);
       safeRow.appendChild(input);
       safeRow.appendChild(box);
     }
@@ -1229,6 +1405,9 @@
       safeRow.dataset.sig = sig;
       safeRow.querySelector('input').checked = on;
       safeRow.querySelector('.snf-safe-title').textContent = label;
+      var pEl = safeRow.querySelector('.snf-safe-pill');
+      pEl.className = 'snf-safe-pill ' + st.tone;
+      pEl.textContent = st.text;
       safeRow.querySelector('.snf-safe-desc').textContent = desc;
     }
   }
@@ -1379,7 +1558,7 @@
 
   function fallbackNotice(sheet, paths) {
     if (!sheet) return;
-    var safe = isSafeMode();
+    var paused = Date.now() < backoffUntil;
     var changed = (paths || []).some(function (p) {
       var parts = p.split(' ');
       return parts.length === 2 ? unavailable(parts[0], parts[1]) : Object.keys(endpointHealth).some(function (k) {
@@ -1387,25 +1566,63 @@
       });
     });
     var notice = sheet.querySelector(':scope > .snf-api-notice');
-    if (!safe && !changed) { if (notice) notice.remove(); return; }
+    if (!paused && !changed) { if (notice) notice.remove(); return; }
     drawSafeMode(false);
     if (!notice) {
       notice = document.createElement('div');
       notice.className = 'snf-api-notice';
       notice.setAttribute('role', 'status');
       notice.setAttribute('data-snf-user', '');
-      var body = sheet.querySelector('#snf-nb-body,#snf-ib-body');
+      var body = sheet.querySelector('#snf-nb-body,#snf-ib-body,#snf-hub-body');
       if (body) sheet.insertBefore(notice, body);
       else sheet.appendChild(notice);
     }
-    var text = gl(safe ? 'Modo seguro activado: solo funciones visuales.' : 'La API cambió; usando la página');
+    var text = paused
+      ? (gl('API en pausa hasta ') + formatClock(backoffUntil) + ' · ' + gl('Mostrando contenido de la página'))
+      : gl('La API cambió; usando la página');
     if (notice.textContent !== text) notice.textContent = text;
   }
 
+  function looksLikeCloudflare(status, headers, text) {
+    try {
+      if (headers && headers.get && headers.get('cf-mitigated')) return true;
+    } catch (e) {}
+    if (!text || typeof text !== 'string') return false;
+    if (status === 403 || status === 503 || text.indexOf('<!DOCTYPE html') >= 0 || text.indexOf('<html') >= 0) {
+      return /Just a moment|cf-browser-verification|challenge-platform|Attention Required!\s*\|\s*Cloudflare/i.test(text);
+    }
+    return false;
+  }
+
+  function schedulePump(delayMs) {
+    if (pumpTimer) return;
+    pumpTimer = setTimeout(function () {
+      pumpTimer = null;
+      pumpQueue();
+    }, Math.max(50, delayMs || 100));
+  }
+
   function pumpQueue() {
-    while (activeCount < MAX_CONCURRENT && queue.length) {
+    var safe = isSafeMode();
+    var maxConc = safe ? 1 : 2;
+    var minGap = safe ? 650 : 0;
+    var maxPerMin = safe ? 24 : 90;
+    while (activeCount < maxConc && queue.length) {
+      var now = Date.now();
+      recentReqs = recentReqs.filter(function (t) { return now - t < 60000; });
+      if (safe && recentReqs.length >= maxPerMin) {
+        var waitWindow = Math.max(250, 60000 - (now - recentReqs[0]) + 50);
+        schedulePump(waitWindow);
+        return;
+      }
+      if (minGap > 0 && now - lastRequestAt < minGap) {
+        schedulePump(minGap - (now - lastRequestAt));
+        return;
+      }
       var job = queue.shift();
       activeCount++;
+      lastRequestAt = Date.now();
+      recentReqs.push(lastRequestAt);
       job.run().finally(function () {
         activeCount--;
         pumpQueue();
@@ -1413,20 +1630,27 @@
     }
   }
 
+  function cacheTtlFor(m, cleanPath) {
+    var safe = isSafeMode();
+    if (m === 'POST' && cleanPath === '/api/user/full') return safe ? 300000 : 120000;
+    if (m === 'GET' && cleanPath === '/api/visitor/current/location') return safe ? 90000 : 30000;
+    if (m === 'GET' && cleanPath === '/api/v2/notifications') return safe ? 120000 : 45000;
+    if (m === 'GET' && (cleanPath === '/api/place/favorites' || cleanPath === '/api/place/metadata' || cleanPath === '/api/clinics' || cleanPath === '/api/city/search/coordinates' || cleanPath.indexOf('/aapi/') === 0 || cleanPath.indexOf('/api/visitor/current/subscription') === 0 || cleanPath.indexOf('/api/video-allotments/') === 0)) {
+      return safe ? 180000 : 60000;
+    }
+    return 0;
+  }
+
   function request(method, path, opts) {
     opts = opts || {};
     var m = String(method || 'GET').toUpperCase();
     var cleanPath = String(path || '').split('?')[0];
-    if (!ALLOWED_ENDPOINTS[m + ':' + cleanPath]) {
+    if (!isEndpointAllowed(m, cleanPath)) {
       return Promise.resolve({ ok: false, status: 0, message: 'Endpoint no permitido: ' + m + ' ' + cleanPath });
     }
     var endpointKey = m + ':' + cleanPath;
     var blocked = blockedResult(endpointKey);
     if (blocked) return Promise.resolve(blocked);
-    if (Date.now() < backoffUntil) {
-      var waitSec = Math.ceil((backoffUntil - Date.now()) / 1000);
-      return Promise.resolve({ ok: false, rateLimited: true, status: 429, retryAfterMs: backoffUntil - Date.now(), message: 'Límite temporal de Sniffies. Espera ' + waitSec + ' s o usa la interfaz normal.' });
-    }
     scanResources();
     var query = '';
     if (opts.query && typeof opts.query === 'object') {
@@ -1440,6 +1664,29 @@
     var url = apiHost + cleanPath + query;
     var bodyStr = (opts.body !== undefined && m !== 'GET') ? JSON.stringify(opts.body) : '';
     var dedupeKey = m + ' ' + url + ' ' + bodyStr;
+    var ttl = typeof opts.cacheMs === 'number' ? opts.cacheMs : cacheTtlFor(m, cleanPath);
+
+    // Return fresh cache if available and not forced
+    if (!opts.force && ttl > 0 && responseCache[dedupeKey] && (Date.now() - responseCache[dedupeKey].at < ttl)) {
+      return Promise.resolve(Object.assign({}, responseCache[dedupeKey].res, { cached: true }));
+    }
+
+    // If paused by backoff, serve stale cache if available, else return paused error
+    if (Date.now() < backoffUntil) {
+      if (responseCache[dedupeKey]) {
+        return Promise.resolve(Object.assign({}, responseCache[dedupeKey].res, { cached: true, stale: true }));
+      }
+      var waitSec = Math.ceil((backoffUntil - Date.now()) / 1000);
+      return Promise.resolve({
+        ok: false,
+        rateLimited: true,
+        status: 429,
+        pausedUntil: backoffUntil,
+        retryAfterMs: backoffUntil - Date.now(),
+        message: gl('API en pausa hasta ') + formatClock(backoffUntil) + ' (' + waitSec + ' s)'
+      });
+    }
+
     if (inFlight[dedupeKey]) return inFlight[dedupeKey];
 
     var promise = new Promise(function (resolve) {
@@ -1451,7 +1698,17 @@
             return Promise.resolve();
           }
           if (Date.now() < backoffUntil) {
-            resolve({ ok: false, rateLimited: true, status: 429, message: 'Límite temporal de Sniffies. Espera ' + Math.ceil((backoffUntil - Date.now()) / 1000) + ' s o usa la interfaz normal.' });
+            if (responseCache[dedupeKey]) {
+              resolve(Object.assign({}, responseCache[dedupeKey].res, { cached: true, stale: true }));
+              return Promise.resolve();
+            }
+            resolve({
+              ok: false,
+              rateLimited: true,
+              status: 429,
+              pausedUntil: backoffUntil,
+              message: gl('API en pausa hasta ') + formatClock(backoffUntil)
+            });
             return Promise.resolve();
           }
           var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
@@ -1470,80 +1727,186 @@
               var ix = activeControllers.indexOf(ctrl);
               if (ix >= 0) activeControllers.splice(ix, 1);
             }
-            if (isSafeMode()) resolve(safeError());
-            else resolve(recordHealth(endpointKey, result));
+            if (result && result.ok && ttl > 0) {
+              responseCache[dedupeKey] = { res: result, at: Date.now() };
+            }
+            resolve(recordHealth(endpointKey, result));
+          }
+          function applyBackoff(st, headersObj, reasonMsg) {
+            var ra = headersObj && headersObj.get && headersObj.get('Retry-After');
+            var maxBackoff = isSafeMode() ? 300000 : 120000;
+            var ms = ra && isFinite(Number(ra)) ? Math.max(5000, Math.min(maxBackoff, Number(ra) * 1000)) : backoffMs;
+            backoffUntil = Date.now() + ms;
+            backoffMs = Math.min(maxBackoff, backoffMs * 2);
+            notifyHealth();
+            return finish({
+              ok: false,
+              rateLimited: true,
+              status: st,
+              pausedUntil: backoffUntil,
+              retryAfterMs: ms,
+              message: reasonMsg || (gl('API en pausa hasta ') + formatClock(backoffUntil))
+            });
           }
           return fetch(url, init).then(function (res) {
             clearTimeout(timer);
             var st = res.status;
-            if (isSafeMode()) return finish(safeError());
             if (st === 401 || (st === 205 && cleanPath === '/api/authenticate/current')) {
               clearCaches();
               return finish({ ok: false, authRequired: true, status: st, message: 'Inicia sesión en Sniffies para ver estos datos.' });
             }
-            if (st === 403 || st === 429) {
-              var ra = res.headers && res.headers.get && res.headers.get('Retry-After');
-              var ms = ra && isFinite(Number(ra)) ? Math.max(5000, Number(ra) * 1000) : backoffMs;
-              backoffUntil = Date.now() + ms;
-              backoffMs = Math.min(120000, backoffMs * 2);
-              return finish({ ok: false, rateLimited: true, status: st, retryAfterMs: ms, message: 'Sniffies limitó la petición (' + st + '). Usa la interfaz normal o reintenta luego.' });
+            if (st === 403 || st === 429 || (st >= 500 && st <= 599)) {
+              return applyBackoff(st, res.headers);
             }
             return res.text().then(function (text) {
+              if (looksLikeCloudflare(st, res.headers, text)) {
+                return applyBackoff(403, res.headers, gl('API en pausa hasta ') + formatClock(Date.now() + backoffMs));
+              }
               var data = null;
               try { data = text ? JSON.parse(text) : {}; } catch (e) { data = null; }
-            if (isSafeMode()) return finish(safeError());
-            if (st >= 200 && st < 300) {
-              backoffMs = 15000;
-              if (!expectedShape(m, cleanPath, data)) {
+              if (!res.ok) {
+                return finish({ ok: false, status: st, data: data, message: (data && (data.message || data.error)) || ('Error HTTP ' + st) });
+              }
+              if (data === null) {
                 return finish({ ok: false, status: st, unexpectedShape: true, message: gl('La API cambió; usando la página') });
               }
-              // Reset the local error counter before notifying feature listeners.
-              var h = healthOf(endpointKey);
-              if (!h.unavailable) h.errors = 0;
-              emitObserved(cleanPath, url, data, st);
+              if (!expectedShape(m, cleanPath, data)) {
+                return finish({ ok: false, status: st, data: data, unexpectedShape: true, message: gl('La API cambió; usando la página') });
+              }
+              backoffMs = 15000;
+              if (cleanPath === '/api/authenticate/current') ingestAuth(data);
+              else if (cleanPath === '/api/v2/post-authentication/chat-data') {
+                cache.inbox = data;
+                cache.inboxAt = Date.now();
+                ingestInboxVisitors(data);
+              } else if (cleanPath === '/api/advanced-filter/search') {
+                ingestNearbyUsers(data);
+              } else if (cleanPath === '/api/user/full') {
+                var p = normalizeProfile(data);
+                if (p && p.id) {
+                  rememberPerson(p);
+                  cache.profiles[p.id] = { data: p, at: Date.now() };
+                }
+              }
               return finish({ ok: true, status: st, data: data });
-            }
-            return finish({ ok: false, status: st, data: data, message: 'Error HTTP ' + st });
             });
           }).catch(function (err) {
             clearTimeout(timer);
-            var msg = (err && err.name === 'AbortError') ? 'Tiempo de espera agotado (15 s).' : 'Error de red al consultar Sniffies.';
-            finish({ ok: false, status: 0, message: msg });
+            var msg = err && err.name === 'AbortError' ? 'Tiempo de espera agotado.' : 'Sin conexión con Sniffies.';
+            return finish({ ok: false, status: 0, networkError: true, message: msg });
           });
         }
       });
       pumpQueue();
-    }).finally(function () { delete inFlight[dedupeKey]; });
+    }).finally(function () {
+      delete inFlight[dedupeKey];
+    });
 
     inFlight[dedupeKey] = promise;
     return promise;
   }
 
   function ensureAuth(force) {
-    if (isSafeMode()) return Promise.resolve(safeError());
-    var authHealth = endpointHealth['POST:/api/authenticate/current'];
-    if (authHealth && authHealth.unavailable) return Promise.resolve(changedError(authHealth.status));
-    if (!force && cache.auth && cache.auth.id) return Promise.resolve({ ok: true, id: cache.auth.id, accountType: cache.auth.accountType });
-    return request('POST', '/api/authenticate/current', { body: {} }).then(function (r) {
-      if (!r.ok) return r;
-      ingestAuth(r.data);
-      return { ok: true, id: myId, accountType: accountType, data: r.data };
+    if (!force && cache.auth && myId) return Promise.resolve({ ok: true, id: myId, accountType: accountType, account: cache.auth });
+    return request('POST', '/api/authenticate/current', { body: {}, force: !!force }).then(function (r) {
+      if (r.ok && myId) return { ok: true, id: myId, accountType: accountType, data: r.data, account: cache.auth };
+      return r;
     });
   }
 
-  function unifiedRead(args) {
-    if (isSafeMode()) return Promise.resolve(safeError());
-    args = args || {};
-    if (args.op !== 'inbox' && args.op !== 'conversation') {
-      return Promise.resolve({ ok: false, code: 'invalid' });
+  function fetchProfile(userId, opts) {
+    opts = opts || {};
+    var id = String(userId || '');
+    if (!id) return Promise.resolve({ ok: false, message: 'ID inválido' });
+    var ttl = isSafeMode() ? 300000 : 120000;
+    var cached = cache.profiles[id];
+    if (!opts.force && cached && (Date.now() - cached.at < ttl)) {
+      return Promise.resolve({ ok: true, profile: cached.data, cached: true });
     }
+    return request('POST', '/api/user/full', { body: { userId: id }, force: !!opts.force }).then(function (r) {
+      if (!r.ok) return r;
+      var p = normalizeProfile(r.data);
+      if (p && p.id) {
+        rememberPerson(p);
+        cache.profiles[p.id] = { data: p, at: Date.now() };
+        return { ok: true, profile: p, data: r.data };
+      }
+      return { ok: false, message: 'Perfil no disponible' };
+    });
+  }
+
+  // Lightweight throttled DOM avatar hydrator for chat rows, chat headers & cards
+  var lastHydrateAt = 0;
+  var hydrateQueued = {};
+  function hydratePageAvatars() {
+    var now = Date.now();
+    if (now - lastHydrateAt < 2500) return;
+    lastHydrateAt = now;
+    try {
+      var rows = [];
+      if (SNF.chatRows) rows = rows.concat(SNF.chatRows());
+      document.querySelectorAll('app-profile-panel-chat,app-info-window-upper-controls,app-cruiser-card,[data-user-id],[data-userid]').forEach(function (el) {
+        if (!ownPageElement(el)) rows.push(el);
+      });
+      var fetchedOne = false;
+      for (var i = 0; i < rows.length && i < 60; i++) {
+        var el = rows[i];
+        if (!el || ownPageElement(el)) continue;
+        var uid = pageId(el);
+        if (!uid || uid === myId) continue;
+        var imgs = el.querySelectorAll('img');
+        var targetImg = null;
+        for (var j = 0; j < imgs.length; j++) {
+          var im = imgs[j];
+          var src = im.getAttribute('src') || '';
+          var broken = (im.complete && im.naturalWidth === 0) || !src || /placeholder|default|blank/i.test(src);
+          if (broken) { targetImg = im; break; }
+        }
+        if (!targetImg) continue;
+        var known = knownPhoto(uid, '') || (directory[uid] && directory[uid].avatar) || '';
+        if (known) {
+          var cleanUrl = known.replace(/#snf-nsfw$/, '');
+          if (targetImg.src !== cleanUrl) {
+            targetImg.src = cleanUrl;
+            if (isNsfwPhoto(known)) {
+              targetImg.style.filter = 'blur(8px)';
+              targetImg.title = (SNF.lang && SNF.lang() === 'en') ? 'Tap to view' : 'Toca para ver';
+            }
+          }
+        } else if (!fetchedOne && !hydrateQueued[uid] && Date.now() >= backoffUntil && elementVisible(targetImg)) {
+          fetchedOne = true;
+          hydrateQueued[uid] = true;
+          fetchProfile(uid).then(function (r) {
+            if (r && r.ok && r.profile && r.profile.avatar) {
+              var u = r.profile.avatar.replace(/#snf-nsfw$/, '');
+              try {
+                if (targetImg.isConnected && (!targetImg.naturalWidth || !targetImg.getAttribute('src'))) {
+                  targetImg.src = u;
+                  if (isNsfwPhoto(r.profile.avatar)) targetImg.style.filter = 'blur(8px)';
+                }
+              } catch (e) {}
+            }
+          });
+        }
+      }
+    } catch (e) {}
+  }
+
+  function unifiedRead(args) {
+    args = args || {};
+    var op = args.op === 'conversation' ? 'conversation' : 'inbox';
     function fail(r) {
-      return { ok: false, status: (r && r.status) || 0, code: r && r.safeMode ? 'safe-mode' : (r && r.apiChanged ? 'api-changed' : (r && r.authRequired ? 'auth' : 'failed')) };
+      return {
+        ok: false,
+        status: (r && r.status) || 0,
+        code: r && r.apiChanged ? 'api-changed' : (r && r.authRequired ? 'auth' : (r && r.rateLimited ? 'rate' : 'error')),
+        message: (r && r.message) || ''
+      };
     }
     return ensureAuth(false).then(function (auth) {
       if (!auth || !auth.ok || !auth.id) return fail(auth);
       var self = String(auth.id);
-      if (args.op === 'inbox') {
+      if (op === 'inbox') {
         return request('GET', '/api/v2/post-authentication/chat-data').then(function (r) {
           if (!r.ok) return fail(r);
           if (String(myId) !== self) return { ok: false, code: 'auth' };
@@ -1587,19 +1950,20 @@
       var on = isSafeMode();
       if (on !== lastSafe) {
         lastSafe = on;
-        if (on) activeControllers.slice().forEach(function (c) { try { c.abort(); } catch (e) {} });
         notifyHealth();
       }
       var panel = document.getElementById('snf-panel');
       if (panel && (!safeRow || !safeRow.isConnected || !panel.classList.contains('snf-hide'))) drawSafeMode(false);
+      hydratePageAvatars();
     } catch (e) {}
   }
   if (SNF.onTick) SNF.onTick(guardTick);
-  setInterval(guardTick, 1000);
+  setInterval(guardTick, 1500);
 
   SNF.api = {
     safeMode: isSafeMode,
     setSafeMode: setSafeMode,
+    status: apiStatusInfo,
     unavailable: unavailable,
     health: function () { return JSON.parse(JSON.stringify(endpointHealth)); },
     onHealth: function (cb) { if (typeof cb === 'function') healthListeners.push(cb); },
@@ -1608,7 +1972,7 @@
       conversations: pageConversations,
       messages: pageMessages,
       notice: fallbackNotice,
-      needed: function (method, path) { return isSafeMode() || unavailable(method, path); }
+      needed: function (method, path) { return unavailable(method, path) || (Date.now() < backoffUntil); }
     },
     unifiedRead: unifiedRead,
     photos: {
@@ -1620,6 +1984,13 @@
     },
     host: function () { scanResources(); return apiHost; },
     myId: function () { return myId; },
+    account: function () { return cache.auth; },
+    units: function () { return (cache.auth && cache.auth.units) || 'mi'; },
+    formatDistance: formatDistance,
+    formatLastSeen: formatLastSeen,
+    blocked: function () { return cache.blocked || []; },
+    fetchProfile: fetchProfile,
+    hydratePageAvatars: hydratePageAvatars,
     request: request,
     ensureAuth: ensureAuth,
     onResponse: function (cb) { if (typeof cb === 'function') observers.push(cb); },

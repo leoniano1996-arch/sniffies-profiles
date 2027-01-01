@@ -2,7 +2,7 @@
 // @name         Perfiles cercanos
 // @summary      Lista rápida de perfiles cercanos con datos completos, fotos y filtros locales.
 // @description  Añade «Cercanos» al panel del logo. Consulta GET /api/visitor/current/location y POST /api/advanced-filter/search dentro de la sesión del WebView (sin cambiar tu ubicación). Permite buscar en el centro del mapa actual, filtrar por texto, en línea u ocultar chateados, ver 30 por página y abrir la ficha completa vía POST /api/user/full al tocar una tarjeta. Caché de lista 60 s y de ficha 5 min. Depende de Núcleo y API compartida.
-// @version      1.3.8
+// @version      1.4.1
 // ==/UserScript==
 (function () {
   'use strict';
@@ -154,11 +154,11 @@
 
   var nearPaths = ['/api/visitor/current/location', '/api/advanced-filter/search', '/api/user/full'];
   function needsPage(paths) {
-    return !!(SNF.api.fallback && SNF.api.safeMode && (SNF.api.safeMode() || paths.some(function (p) {
+    return !!(SNF.api.fallback && paths.some(function (p) {
       return SNF.api.unavailable(p === '/api/visitor/current/location' ? 'GET' : 'POST', p);
-    })));
+    }));
   }
-  function fallbackResult(r) { return !!(r && (r.apiChanged || r.safeMode)); }
+  function fallbackResult(r) { return !!(r && (r.apiChanged || r.rateLimited)); }
   function showPagePeople() {
     if (!SNF.api.fallback) return;
     loading = false;
@@ -284,7 +284,7 @@
     sub.style.cssText = 'font-size:12px;color:#e6c98a';
     var bits = [];
     if (p.online) bits.push('● En línea');
-    if (p.distance != null) bits.push(p.distance + ' mi');
+    if (p.distance != null) bits.push((SNF.api.formatDistance ? SNF.api.formatDistance(p.distance) : (p.distance + ' mi')));
     if (p.city) bits.push(p.city);
     sub.textContent = bits.join(' · ');
     topRow.appendChild(h);
@@ -465,7 +465,7 @@
       if (p.distance != null) {
         var dist = document.createElement('span');
         dist.className = 'snf-nb-dist';
-        dist.textContent = p.distance + ' mi';
+        dist.textContent = (SNF.api.formatDistance ? SNF.api.formatDistance(p.distance) : (p.distance + ' mi'));
         ph.appendChild(dist);
       }
 
@@ -592,11 +592,23 @@
         items = SNF.api.fallback.people();
         render();
       } else showPagePeople();
-    } else if (SNF.api.safeMode && !SNF.api.safeMode() && !needsPage(nearPaths) && statusMsg === 'Mostrando contenido de la página') {
+    } else if (!needsPage(nearPaths) && statusMsg === 'Mostrando contenido de la página') {
       loadList(false, true);
     } else render();
   });
 
   SNF.addPanelItem('Cercanos', openSheet, { id: 'nearby', top: true, accent: true });
-  SNF.nearby = { open: openSheet, close: closeSheet };
+  function openProfileByAny(profileOrId) {
+    if (!profileOrId) return;
+    var p = typeof profileOrId === 'string'
+      ? (SNF.api.lookupPerson(profileOrId) || { id: profileOrId, name: 'Perfil ' + profileOrId.slice(-4), avatar: SNF.api.photos ? SNF.api.photos.known(profileOrId, '') : '', photos: [] })
+      : profileOrId;
+    if (!p.id) return;
+    if (!document.getElementById('snf-nearby-sheet')) {
+      openSheet();
+    }
+    openDetail(p);
+  }
+  SNF.openProfileSheet = openProfileByAny;
+  SNF.nearby = { open: openSheet, close: closeSheet, openProfile: openProfileByAny };
 })();

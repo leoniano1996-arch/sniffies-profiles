@@ -4,7 +4,7 @@
 Control de salud de la API, respaldo con el contenido de la página y «Modo seguro».
 
 ## Propósito
-Mantener utilizable Sniffies Profiles cuando Sniffies cambia una ruta o responde con errores, y permitir que el usuario desactive todas las llamadas a la API realizadas por los scripts de la app. También explica cómo distribuir una corrección como actualización de scripts.
+Mantener utilizable Sniffies Profiles cuando Sniffies cambia una ruta o responde con errores, y proteger todas las llamadas a la API con «Modo seguro» activo por defecto (desde 1.4.1: límite global de ritmo y concurrencia, caché, retroceso exponencial con pausa ante 429/403/5xx/Cloudflare y respaldo automático a la página sin apagar la API). También explica cómo distribuir una corrección como actualización de scripts.
 
 ## Frecuencia / activador
 - **Automático:** durante el uso normal, en cada llamada de la app a la API.

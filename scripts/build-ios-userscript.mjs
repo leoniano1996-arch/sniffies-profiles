@@ -9,7 +9,7 @@ for (const s of parts) {
   const code = fs.readFileSync(path.join(dir, s.file), 'utf8');
   const summary = (code.match(/^\s*\/\/\s*@summary\s+(.+)$/m) || [])[1] || '';
   out += `\n// ----- ${s.name} -----\n// ${summary}\n`;
-  out += `(function(){\nwindow.__snfScripts = window.__snfScripts || {};\nwindow.__snfScriptErrors = window.__snfScriptErrors || {};\nvar id = ${JSON.stringify(s.id)};\ntry {\n  var fn = new Function('fetch', ${JSON.stringify(code)});\n  window.__snfScripts[id] = ${JSON.stringify(manifest.version)};\n  fn(function(){ if(window.SNF&&SNF.api&&SNF.api.safeMode&&SNF.api.safeMode()) return Promise.reject(new Error('Safe mode')); return window.fetch.apply(window,arguments); });\n} catch (e) {\n  window.__snfScriptErrors[id] = String(e && e.message || e);\n  try { console.error('[SnfProfiles] ' + ${JSON.stringify(s.name)}, e); } catch (_) {}\n}\n})();\n`;
+  out += `(function(){\nwindow.__snfScripts = window.__snfScripts || {};\nwindow.__snfScriptErrors = window.__snfScriptErrors || {};\nvar id = ${JSON.stringify(s.id)};\ntry {\n  var fn = new Function('fetch', ${JSON.stringify(code)});\n  window.__snfScripts[id] = ${JSON.stringify(manifest.version)};\n  fn(function(){ return window.fetch.apply(window,arguments); });\n} catch (e) {\n  window.__snfScriptErrors[id] = String(e && e.message || e);\n  try { console.error('[SnfProfiles] ' + ${JSON.stringify(s.name)}, e); } catch (_) {}\n}\n})();\n`;
 }
 const dest = process.argv[2] || path.join(root, 'ios/Sniffies.user.js');
 fs.mkdirSync(path.dirname(dest), { recursive: true });

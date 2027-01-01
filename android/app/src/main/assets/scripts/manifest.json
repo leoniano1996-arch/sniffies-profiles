@@ -1,5 +1,5 @@
 {
-  "version": "1.4.0",
+  "version": "1.4.1",
   "scripts": [
     {
       "id": "core",
@@ -112,6 +112,13 @@
       "file": "93-unified-inbox.js",
       "name": "Chat unificado",
       "order": 93,
+      "enabled": true
+    },
+    {
+      "id": "api-hub",
+      "name": "Explorar API",
+      "file": "94-api-hub.js",
+      "order": 94,
       "enabled": true
     },
     {

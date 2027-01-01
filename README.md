@@ -4,7 +4,7 @@
 
 ## Español
 
-Cliente no oficial para Android que carga Sniffies en un WebView e inyecta userscripts modulares. Versión **1.4.0** (versionCode 11). El panel principal se abre tocando el **logotipo de Sniffies** (insignia ★). Los controles están en ese panel o en la barra inferior; no hay botones flotantes sobre el contenido.
+Cliente no oficial para Android que carga Sniffies en un WebView e inyecta userscripts modulares. Versión **1.4.1** (versionCode 12). El panel principal se abre tocando el **logotipo de Sniffies** (insignia ★). Los controles están en ese panel o en la barra inferior; no hay botones flotantes sobre el contenido.
 
 **Idioma:** la interfaz que añade la app (panel del logo, Cercanos, Bandeja rápida, Favoritos, Ubicaciones, filtros, fotos, Tweaks y el editor de scripts de Android) está en español e inglés. Por defecto sigue el idioma del dispositivo o del navegador: inglés si empieza por `en`, y español en cualquier otro caso. Para cambiarlo, abre el panel tocando el logotipo de Sniffies y usa el selector **Idioma** (Automático, Español o Inglés). La elección se guarda y se aplica al momento, también en los menús nativos de Android. No cambia los textos propios del sitio de Sniffies.
 
@@ -14,12 +14,13 @@ Cliente no oficial para Android que carga Sniffies en un WebView e inyecta users
 
 ### Funciones
 - **Cuentas:** al inicio del panel del logotipo muestra la cuenta activa y permite cambiar entre sesiones aisladas, agregar una cuenta, renombrarla o eliminarla. No hace falta abrir la barra de sesiones, que sigue contraída.
-- **Chat unificado (Android):** opcional y desactivado por defecto. Muestra en una vista de solo lectura de la app las conversaciones de todas las cuentas guardadas, ordenadas por fecha y marcadas con el nombre y color de cada cuenta. Se actualiza al abrir o manualmente. Para responder, usa **Abrir en esta cuenta**.
+- **Chat unificado (Android):** activado por defecto (se puede pausar en el panel). Muestra en una vista de solo lectura de la app las conversaciones de todas las cuentas guardadas, ordenadas por fecha y marcadas con el nombre y color de cada cuenta, respetando los límites del Modo seguro. Para responder, usa **Abrir en esta cuenta**.
 - **Fotos públicas:** prioriza las fotos SFW. Si solo hay una foto pública NSFW, la muestra desenfocada hasta que toques **Tocar para ver**. No muestra fotos privadas, restringidas o pendientes. El bloqueo de anuncios conserva los elementos que contienen fotos de Sniffies.
-- **Modo seguro:** desactivado por defecto en el panel del logotipo. Detiene las llamadas a la API hechas por estos scripts, incluidos el cambio de ubicación y el chat unificado, y deja las funciones visuales. Si un endpoint cambia o falla repetidamente, Cercanos y Bandeja rápida usan el contenido visible de la página.
+- **Modo seguro:** activado por defecto en el panel del logotipo. No apaga la API: actúa como capa de protección con límite global de peticiones y concurrencia, caché por usuario (5 min para perfiles completos), pausa temporal con retroceso exponencial ante 429/403/5xx o retos de Cloudflare, y respaldo automático al contenido de la página si una ruta falla. Muestra el estado en vivo en el panel.
 - Perfiles de navegación aislados, fijados y notas compartidos, favoritos, historial de perfiles y archivo local de chats.
 - **Cercanos:** búsqueda paginada de perfiles, búsqueda en el centro actual del mapa y filtros locales.
-- **Bandeja rápida:** lectura de conversaciones y mensajes sin enviar mensajes ni marcarlos como leídos.
+- **Bandeja rápida:** lectura de conversaciones (con paginación de conversaciones anteriores) y mensajes sin enviar mensajes ni marcarlos como leídos.
+- **Explorar (API):** panel de solo lectura con datos de cuenta, unidades (mi/km), última conexión, suscripción (solo estado), notificaciones paginadas, lugares favoritos, clínicas cercanas, grupos de comunidad, favoritos y lista de bloqueados.
 - Ocultación de anuncios y avisos de Plus, zoom del mapa, filtros de texto en vivo, ocultación de chats ya iniciados, lista negra y modo compacto.
 - **Ubicaciones** en la barra inferior: ubicaciones guardadas, búsqueda, ubicación simulada localmente (geolocalización), indicador de estado y cambio opcional por API.
 - **Tweaks** (Native Spacing) y **Detector de medios**, accesibles desde el panel del logotipo.
@@ -58,7 +59,7 @@ Este proyecto se distribuye bajo **GNU GPL v3.0** ([LICENSE](LICENSE)). Se eligi
 
 ## English
 
-Unofficial Android client that loads Sniffies in a WebView and injects modular userscripts. Version **1.4.0** (versionCode 11). Open the main panel by tapping the **Sniffies logo** (★ badge). Controls live in that panel or in the bottom bar; no floating buttons cover the content.
+Unofficial Android client that loads Sniffies in a WebView and injects modular userscripts. Version **1.4.1** (versionCode 12). Open the main panel by tapping the **Sniffies logo** (★ badge). Controls live in that panel or in the bottom bar; no floating buttons cover the content.
 
 **Language:** the interface added by the app (logo panel, Nearby, Quick inbox, Favorites, Locations, filters, photos, Tweaks, and the Android script editor) is available in Spanish and English. By default it follows the device or browser language: English if it starts with `en`, otherwise Spanish. To change it, open the panel by tapping the Sniffies logo and use the **Language** selector (Automatic, Spanish, or English). The choice is saved and applied immediately, including in the native Android menus. It does not change Sniffies’ own site text.
 
@@ -68,7 +69,7 @@ Unofficial Android client that loads Sniffies in a WebView and injects modular u
 
 ### Features
 - **Accounts:** the top of the logo panel shows the active account and lets you switch between isolated sessions, add an account, rename it, or delete it. There is no need to open the session bar, which remains collapsed.
-- **Unified chat (Android):** optional and off by default. A read-only app view shows conversations from all saved accounts, sorted by date and labeled with each account's name and color. It refreshes when opened or manually. To reply, use **Open in this account**.
+- **Unified chat (Android):** on by default (can be toggled in the panel), protected by Safe mode rate limiting. A read-only app view shows conversations from all saved accounts, sorted by date and labeled with each account's name and color. It refreshes when opened or manually. To reply, use **Open in this account**.
 - **Public photos:** prefers SFW photos. If only a public NSFW photo exists, it is blurred until you tap **Tap to view**. Private, restricted, and pending photos are excluded. Ad blocking preserves elements containing Sniffies photos.
 - **Safe mode:** off by default in the logo panel. Stops API calls made by these scripts, including location changes and unified chat, and keeps visual features. If an endpoint changes or repeatedly fails, Nearby and Quick inbox use the content visible on the page.
 - Isolated browsing profiles, shared pinned chats and notes, favorites, viewed-profile history, and a local chat archive.

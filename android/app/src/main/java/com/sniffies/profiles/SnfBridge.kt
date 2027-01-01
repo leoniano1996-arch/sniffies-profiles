@@ -89,12 +89,10 @@ class SnfBridge(
     @JavascriptInterface
     fun setSafeMode(on: Boolean) {
         SafeMode.set(context, on)
-        if (on) main.post { LiveSessions.unified?.onSafeMode() }
     }
 
     @JavascriptInterface
     fun geocode(query: String): String {
-        if (SafeMode.enabled(context)) return "[]"
         return try {
             val q = java.net.URLEncoder.encode(query, "UTF-8")
             val url = java.net.URL("https://nominatim.openstreetmap.org/search?format=json&limit=5&q=" + q)
@@ -102,7 +100,7 @@ class SnfBridge(
                 requestMethod = "GET"
                 connectTimeout = 8000
                 readTimeout = 8000
-                setRequestProperty("User-Agent", "SniffiesProfiles/1.3.8 (location search)")
+                setRequestProperty("User-Agent", "SniffiesProfiles/1.4.1 (location search)")
                 setRequestProperty("Accept", "application/json")
             }
             conn.inputStream.bufferedReader().use { it.readText() }

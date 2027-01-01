@@ -49,12 +49,17 @@ class UnifiedInbox(
 
     private val palette = listOf("#4b84e6", "#a855c7", "#238f83", "#c9653c", "#b84f78", "#527d32")
 
-    fun enabled(): Boolean = prefs.getBoolean("enabled", false)
+    fun enabled(): Boolean {
+        if (!prefs.getBoolean("v141_default_on", false)) {
+            prefs.edit().putBoolean("enabled", true).putBoolean("v141_default_on", true).apply()
+        }
+        return prefs.getBoolean("enabled", true)
+    }
     private fun safeError(): JSONObject =
         error("safe-mode", "Modo seguro activado: solo funciones visuales.", "Safe mode is on: visual features only.")
 
     fun onSafeMode() {
-        if (SafeMode.enabled(activity)) close()
+        // 1.4.1: SafeMode protects API calls with throttling/backoff instead of disabling unified chat.
     }
     fun isOpen(): Boolean = overlay != null
 
@@ -261,7 +266,6 @@ class UnifiedInbox(
                 startedEpoch != epoch || !enabled() -> {
                     finish()
                 }
-                SafeMode.enabled(activity) -> end(safeError())
                 sessions.byId(session.id) == null -> end(error("missing", "Esta cuenta ya no existe.", "This account no longer exists."))
                 !session.scriptEnabled -> end(error("disabled", "Los scripts están desactivados en esta cuenta.", "Scripts are disabled for this account."))
                 cached != null && now - cached.at < (if (op == "inbox") 30000L else 15000L) -> {
@@ -275,12 +279,11 @@ class UnifiedInbox(
                     end(e)
                 }
                 else -> {
-                    val delay = (700L - (now - lastFetch)).coerceAtLeast(0L)
+                    val minGap = if (SafeMode.enabled(activity)) 900L else 400L
+                    val delay = (minGap - (now - lastFetch)).coerceAtLeast(0L)
                     main.postDelayed({
                         if (startedEpoch != epoch || !enabled()) {
                             finish()
-                        } else if (SafeMode.enabled(activity)) {
-                            end(safeError())
                         } else {
                             lastFetch = SystemClock.elapsedRealtime()
                             readInSession(session, op, cid, cursor, startedEpoch) { result ->
@@ -291,7 +294,10 @@ class UnifiedInbox(
                                     if (clean.optBoolean("ok")) cache[key] = Cached(clean, SystemClock.elapsedRealtime())
                                     else if (cached != null) clean.put("previous", cached.data)
                                     val status = result.optInt("status", 0)
-                                    if (status == 403 || status == 429) pausedUntil = SystemClock.elapsedRealtime() + 60000L
+                                    if (status == 403 || status == 429 || status in 500..599) {
+                                        val wait = if (SafeMode.enabled(activity)) 60000L else 30000L
+                                        pausedUntil = SystemClock.elapsedRealtime() + wait
+                                    }
                                     end(clean)
                                 }
                             }

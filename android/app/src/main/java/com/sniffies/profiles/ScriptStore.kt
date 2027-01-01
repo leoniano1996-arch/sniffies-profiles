@@ -168,6 +168,7 @@ object ScriptStore {
         migrate138(context)
         migrate139(context)
         migrate140(context)
+        migrate141(context)
 
         if (!migrated) {
             val legacy = legacyFile(context)
@@ -496,6 +497,26 @@ object ScriptStore {
         prefs(context).edit().putBoolean("migrated140", true).apply()
     }
 
+    /** 1.4.1: Modo seguro como protección API (activo por defecto), Explorar API y chat unificado activo. Conserva scripts editados. */
+    private fun migrate141(context: Context) {
+        if (prefs(context).getBoolean("migrated141", false)) return
+        val bundledById = bundledList(context).associateBy { it.id }
+        stored.filter { it.bundled && !it.edited }.forEach { s ->
+            bundledById[s.id]?.let { b ->
+                runCatching {
+                    val code = bundledCode(context, b.file)
+                    val meta = parseHeader(code)
+                    s.code = code
+                    s.summary = meta.summary ?: s.summary
+                    s.description = meta.description ?: s.description
+                    s.version = meta.version ?: s.version
+                }
+            }
+        }
+        persist(context)
+        prefs(context).edit().putBoolean("migrated141", true).apply()
+    }
+
     private fun disableFullSuite(context: Context) {
         if (prefs(context).getBoolean("imported135b", false)) return
         stored.firstOrNull { it.id == "import-full-suite" }?.let {
@@ -571,8 +592,8 @@ object ScriptStore {
             "  function del(k){ localStorage.removeItem(prefix+k); }\n" +
             "  function list(){ return Object.keys(localStorage).filter(function(k){return k.indexOf(prefix)===0;}).map(function(k){return k.slice(prefix.length);}); }\n" +
             "  function addStyle(css){ var s=document.createElement('style'); s.textContent=css; (document.head||document.documentElement).appendChild(s); return s; }\n" +
-            "  function xhr(d){ d=d||{}; var url=d.url; if((window.SNF&&SNF.api&&SNF.api.safeMode&&SNF.api.safeMode())||(window.SnfBridge&&SnfBridge.isSafeMode&&SnfBridge.isSafeMode())){ if(d.onerror)d.onerror(new Error('Safe mode')); return; } fetch(url,{method:d.method||'GET',headers:d.headers,body:d.data,credentials:'include'}).then(function(r){ return r.text().then(function(t){ if(d.onload) d.onload({status:r.status,responseText:t,response:t,finalUrl:r.url}); }); }).catch(function(e){ if(d.onerror) d.onerror(e); }); }\n" +
-            "  var info={script:{name:" + name + ",version:ver},scriptHandler:'Sniffies Profiles',version:'1.3.8'};\n" +
+            "  function xhr(d){ d=d||{}; var url=d.url; fetch(url,{method:d.method||'GET',headers:d.headers,body:d.data,credentials:'include'}).then(function(r){ return r.text().then(function(t){ if(d.onload) d.onload({status:r.status,responseText:t,response:t,finalUrl:r.url}); }); }).catch(function(e){ if(d.onerror) d.onerror(e); }); }\n" +
+            "  var info={script:{name:" + name + ",version:ver},scriptHandler:'Sniffies Profiles',version:'1.4.1'};\n" +
             "  return {get:get,set:set,del:del,list:list,addStyle:addStyle,xhr:xhr,info:info};\n" +
             "}\n" +
             "function execute(){\n" +
@@ -584,7 +605,7 @@ object ScriptStore {
             "    var GM = {getValue:function(k,d){return Promise.resolve(gm.get(k,d));},setValue:function(k,v){gm.set(k,v);return Promise.resolve();},deleteValue:function(k){gm.del(k);return Promise.resolve();},listValues:function(){return Promise.resolve(gm.list());},addStyle:function(c){return Promise.resolve(gm.addStyle(c));},xmlHttpRequest:gm.xhr,info:gm.info};\n" +
             "    var fn = new Function('unsafeWindow','GM_getValue','GM_setValue','GM_deleteValue','GM_listValues','GM_addStyle','GM_xmlhttpRequest','GM_info','GM','localStorage','fetch', " + src + ");\n" +
             "    window.__snfScripts[id] = ver;\n" +
-            "    var scriptFetch=function(){ if((window.SNF&&SNF.api&&SNF.api.safeMode&&SNF.api.safeMode())||(window.SnfBridge&&SnfBridge.isSafeMode&&SnfBridge.isSafeMode())) return Promise.reject(new Error('Safe mode')); return window.fetch.apply(window,arguments); }; fn(window, gm.get, gm.set, gm.del, gm.list, gm.addStyle, gm.xhr, gm.info, GM, store, scriptFetch);\n" +
+            "    var scriptFetch=function(){ return window.fetch.apply(window,arguments); }; fn(window, gm.get, gm.set, gm.del, gm.list, gm.addStyle, gm.xhr, gm.info, GM, store, scriptFetch);\n" +
             "    delete window.__snfScriptErrors[id];\n" +
             "  } catch (e) {\n" +
             "    window.__snfScriptErrors[id] = String(e && e.message || e);\n" +

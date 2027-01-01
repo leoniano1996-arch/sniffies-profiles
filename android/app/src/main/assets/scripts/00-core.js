@@ -2,13 +2,13 @@
 // @name         Núcleo
 // @summary      Base común: API SNF, almacenamiento, puente, detección de filas y del mapa, panel desde el logo.
 // @description  Carga primero. Crea window.SNF para los demás scripts: almacenamiento (SNF.storage), ajustes compartidos, detección de filas de chat (SNF.onRow), captura del mapa (SNF.onMap), secciones del panel (SNF.addPanelItem / SNF.addPanelSection), pila de hojas para el botón Atrás, reubicación de botones flotantes al panel del logo y snfDiag(). El panel se abre solo desde el logo de Sniffies. Necesita document-start para enganchar el mapa antes de que se cree. Clave: snf.settings.v1.
-// @version      1.3.8
+// @version      1.4.1
 // ==/UserScript==
 (function () {
   'use strict';
   if (window.SNF && window.SNF.version) return;
 
-  var VERSION = '1.4.0';
+  var VERSION = '1.4.1';
   var HOST = location.hostname;
   var LOCAL = HOST === 'localhost' || HOST === '127.0.0.1';
   var REMOTE = /(^|\.)sniffies\.com$/.test(HOST);
@@ -129,7 +129,7 @@
   function isChatRow(el) {
     if (!el || el.closest('.maplibregl-marker')) return false;
     if (el.closest(AD_ROW) || el.querySelector('[data-testid="ad-signifier"]')) return false;
-    if (el.closest('#snf-panel,#snf-nearby-sheet,#snf-inbox-sheet,#snf-fav-sheet,#snf-loc-sheet')) return false;
+    if (el.closest('#snf-panel,#snf-nearby-sheet,#snf-inbox-sheet,#snf-hub-sheet,#snf-fav-sheet,#snf-loc-sheet')) return false;
     var unit = el.closest(ROW_HOST) || el;
     var hiddenApp = isHiddenByApp(el) || isHiddenByApp(unit) || el.classList.contains('snf-row') || !!el.dataset.snfId;
     if (!hiddenApp && el.offsetParent === null && !(el.getClientRects && el.getClientRects().length)) return false;

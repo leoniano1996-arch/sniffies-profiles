@@ -2,7 +2,7 @@
 // @name         Bandeja rápida
 // @summary      Bandeja de entrada y lectura rápida de mensajes en modo solo lectura.
 // @description  Añade «Bandeja rápida» al panel del logo. Consulta POST /api/authenticate/current, GET /api/v2/post-authentication/chat-data y GET /api/messages con paginación por earliestLoadedMessageId. Nunca marca mensajes como leídos ni envía mensajes. Alimenta con IDs, nombres y fotos reales a Chateados, Fijados, Favoritos y Archivo. Depende de Núcleo y API compartida.
-// @version      1.4.0
+// @version      1.4.1
 // ==/UserScript==
 (function () {
   'use strict';
@@ -148,13 +148,12 @@
 
   function fb(paths) {
     if (!SNF.api || !SNF.api.fallback) return false;
-    if (SNF.api.safeMode()) return true;
     return paths.some(function (p) {
       return SNF.api.unavailable(p === '/api/authenticate/current' ? 'POST' : 'GET', p);
     });
   }
   function usePage(r) {
-    return !!(SNF.api.fallback && r && (r.apiChanged || r.safeMode));
+    return !!(SNF.api.fallback && r && (r.apiChanged || r.rateLimited));
   }
   function inboxFromPage() {
     loading = false;
@@ -166,13 +165,46 @@
     threadLoading = false;
     threadErr = '';
     var page = SNF.api.fallback.messages(convo);
-    var cached = !SNF.api.safeMode() && SNF.api.cache.threads[convo.conversationId];
+    var cached = SNF.api.cache.threads[convo.conversationId];
     // Prefer what is currently visible; retain previously loaded messages only if the page has none.
     threadMsgs = page.length ? page : (cached ? cached.messages.slice() : []);
     hasMoreOlder = false;
     render();
   }
   var inboxPaths = ['/api/authenticate/current', '/api/v2/post-authentication/chat-data'];
+
+  var loadingMoreConvos = false;
+  var hasMoreConvos = true;
+  function loadMoreConversations() {
+    if (loadingMoreConvos || !conversations.length) return;
+    var earliest = conversations.reduce(function (min, c) {
+      return (c.lastAt && (!min || c.lastAt < min)) ? c.lastAt : min;
+    }, 0);
+    if (!earliest) { hasMoreConvos = false; render(); return; }
+    loadingMoreConvos = true;
+    render();
+    SNF.api.request('POST', '/api/conversations/more', { body: { earliestLoadedConversationTimestamp: earliest } }).then(function (r) {
+      loadingMoreConvos = false;
+      if (!r || !r.ok || !r.data) {
+        hasMoreConvos = false;
+        render();
+        return;
+      }
+      var extra = SNF.api.normalizeInbox({
+        conversationData: { conversations: r.data.conversations || (r.data.conversationData && r.data.conversationData.conversations) || [] },
+        partialVisitorData: r.data.partialVisitorData || r.data.partialUsers || []
+      }, SNF.api.myId());
+      var seen = {};
+      conversations.forEach(function (c) { seen[c.conversationId] = true; });
+      var added = 0;
+      (extra.conversations || []).forEach(function (c) {
+        if (!seen[c.conversationId]) { seen[c.conversationId] = true; conversations.push(c); added++; }
+      });
+      if (!added) hasMoreConvos = false;
+      conversations.sort(function (a, b) { return (b.lastAt || 0) - (a.lastAt || 0); });
+      render();
+    });
+  }
 
   function loadInbox(force) {
     if (fb(inboxPaths)) { inboxFromPage(); return; }
@@ -582,11 +614,6 @@
 
   if (SNF.api.onHealth) SNF.api.onHealth(function () {
     if (!document.getElementById('snf-inbox-sheet')) return;
-    if (SNF.api.safeMode()) {
-      if (activeConvo) threadFromPage(activeConvo);
-      else inboxFromPage();
-      return;
-    }
     if (activeConvo) {
       if (fb(inboxPaths.concat(['/api/messages']))) threadFromPage(activeConvo);
       else render();
