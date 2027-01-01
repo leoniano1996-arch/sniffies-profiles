@@ -2,13 +2,13 @@
 // @name         Núcleo
 // @summary      Base común: API SNF, almacenamiento, puente, detección de filas y del mapa, panel desde el logo.
 // @description  Carga primero. Crea window.SNF para los demás scripts: almacenamiento (SNF.storage), ajustes compartidos, detección de filas de chat (SNF.onRow), captura del mapa (SNF.onMap), secciones del panel (SNF.addPanelItem / SNF.addPanelSection), pila de hojas para el botón Atrás, reubicación de botones flotantes al panel del logo y snfDiag(). El panel se abre solo desde el logo de Sniffies. Necesita document-start para enganchar el mapa antes de que se cree. Clave: snf.settings.v1.
-// @version      1.4.5
+// @version      1.4.6
 // ==/UserScript==
 (function () {
   'use strict';
   if (window.SNF && window.SNF.version) return;
 
-  var VERSION = '1.4.5';
+  var VERSION = '1.4.6';
   var HOST = location.hostname;
   var LOCAL = HOST === 'localhost' || HOST === '127.0.0.1';
   var REMOTE = /(^|\.)sniffies\.com$/.test(HOST);
@@ -47,6 +47,11 @@
   }
 
   var settings = read(K_SET, {}) || {};
+  try {
+    if (B && typeof B.isDiagnosticMode === 'function') {
+      settings.diagnostic = !!B.isDiagnosticMode();
+    }
+  } catch (e) {}
 
   var ROW = 'chat-list-vertical-item tr.chatholder-row-item,tr.chatholder-row-item,.chatholder-row-item,' +
     '.chat-list-item,[class*="chat-item"],[data-testid*="chat-item" i]';
@@ -463,18 +468,21 @@
       } catch (e) {}
     });
   }
-  hookInstanceProps();
-
-  hookMapSet();
-  hookGlobal('maplibregl');
-  hookGlobal('mapboxgl');
-  hookChunks();
-  hookCanvas();
-  hookFunctionCalls();
+  if (settings.diagnostic !== true) {
+    hookInstanceProps();
+    hookMapSet();
+    hookGlobal('maplibregl');
+    hookGlobal('mapboxgl');
+    hookChunks();
+    hookCanvas();
+    hookFunctionCalls();
+  }
 
   // --- panel, hojas y ciclo --------------------------------------------------
   var tickers = [];
   var rowListeners = [];
+  var modDefs = {};
+  var disabledMods = {};
   var panelOpen = false;
   var panelItems = [];
   var topItems = [];
@@ -525,13 +533,51 @@
       set: function (k, v) { settings[k] = v; write(K_SET, settings); SNF.refresh(); },
       all: function () { return settings; }
     },
-    onRow: function (cb) { if (typeof cb === 'function') rowListeners.push(cb); },
+    onRow: function (cb) { if (typeof cb === 'function') { cb.__snfMod = window.__snfCurrentMod || null; rowListeners.push(cb); } },
     onMap: function (cb) {
       if (typeof cb !== 'function') return;
       mapListeners.push(cb);
       maps.forEach(function (m) { try { cb(m); } catch (e) {} });
     },
-    onTick: function (cb) { if (typeof cb === 'function') tickers.push(cb); },
+    onTick: function (cb) { if (typeof cb === 'function') { cb.__snfMod = window.__snfCurrentMod || null; tickers.push(cb); } },
+    module: function (id, def) {
+      if (!id || !def) return;
+      modDefs[id] = def;
+      if (disabledMods[id] && typeof def.stop === 'function') {
+        try { def.stop(); } catch (e) {}
+      }
+    },
+    isDisabled: function (id) { return !!disabledMods[id]; },
+    setEnabled: function (id, on) {
+      if (!id || id === 'core') return true;
+      if (!on) {
+        disabledMods[id] = true;
+        var def = modDefs[id];
+        if (def && typeof def.stop === 'function') {
+          try { def.stop(); } catch (e) {}
+        }
+        try {
+          document.querySelectorAll('style[data-snf-mod="' + id + '"], [data-snf-mod-el="' + id + '"]').forEach(function (el) { el.remove(); });
+        } catch (e) {}
+        if (def && typeof def.stop === 'function') { SNF.refresh(); return true; }
+        var hasTagged = tickers.some(function (x) { return x.__snfMod === id; }) || rowListeners.some(function (x) { return x.__snfMod === id; });
+        if (hasTagged) { SNF.refresh(); return true; }
+        return false;
+      } else {
+        delete disabledMods[id];
+        var def2 = modDefs[id];
+        if (def2 && typeof def2.start === 'function') {
+          try { def2.start(); } catch (e) {}
+          SNF.refresh();
+          return true;
+        }
+        if (window.__snfScripts && window.__snfScripts[id]) {
+          SNF.refresh();
+          return true;
+        }
+        return false;
+      }
+    },
     addPanelItem: function (label, fn, opts) {
       var key = (opts && opts.id) || label;
       var list = (opts && opts.top) ? topItems : panelItems;
@@ -610,6 +656,9 @@
     'Quitar publicidad': 'Remove ads',
     'Anuncios: modo agresivo': 'Ads: aggressive mode',
     'Anuncios: modo suave': 'Ads: gentle mode',
+    '☆ Favorito': '☆ Favorite',
+    '★ Quitar de favoritos': '★ Remove favorite',
+    'Desactiva todos los scripts, estilos y bloqueos nativos (solo deja el panel) y recarga la página.': 'Disables all scripts, styles and native blocking (keeps only this panel) and reloads the page.',
     'Plus': 'Plus',
     'Ocultar avisos de Plus': 'Hide Plus prompts',
     'Mapa': 'Map',
@@ -1100,17 +1149,42 @@
     runTick();
   }
 
+  function cleanupForDiagnostic() {
+    try {
+      ['snf-safe-area', 'snf-safe-style', 'snf-promo-style', 'snf-photo-style', 'snf-shared-photo-style',
+        'snf-fav-style', 'snf-pins-style', 'snf-nearby-style', 'snf-inbox-style', 'snf-unified-style',
+        'snf-hub-style', 'snf-loc-style', 'snf-filterbar-style'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.remove();
+      });
+      document.documentElement.classList.remove('snf-compact');
+      document.querySelectorAll('.snf-ad-collapsed,.snf-hide,.snf-photo-blur').forEach(function (el) {
+        if (el.id === 'snf-panel') return;
+        el.classList.remove('snf-ad-collapsed', 'snf-hide', 'snf-photo-blur');
+        if (el.style) { el.style.removeProperty('height'); el.style.removeProperty('min-height'); el.style.removeProperty('padding'); el.style.removeProperty('margin'); el.style.removeProperty('filter'); }
+      });
+      document.querySelectorAll('.snf-profile-fav,.snf-header-more,.snf-header-menu,.snf-close-plus,.snf-photo-reveal').forEach(function (el) { el.remove(); });
+    } catch (e) {}
+  }
+
   function runTick() {
+    if (settings.diagnostic === true) {
+      cleanupForDiagnostic();
+      try { hookLogo(); mountDiagnostic(); mountRestoreScripts(); } catch (e) {}
+      return;
+    }
     var rows = [];
     try { rows = chatRows(); } catch (e) {}
     rows.forEach(function (row) {
       var id = row.dataset.snfId || idOf(row);
       if (id && row.dataset.snfId !== id) row.dataset.snfId = id;
       rowListeners.forEach(function (cb) {
+        if (cb.__snfMod && disabledMods[cb.__snfMod]) return;
         try { cb(row, id); } catch (e) { console.error('[SNF] onRow', e); }
       });
     });
     tickers.forEach(function (cb) {
+      if (cb.__snfMod && disabledMods[cb.__snfMod]) return;
       try { cb(rows); } catch (e) { console.error('[SNF] tick', e); }
     });
     if (!maps.length) retryMaps();
@@ -1203,12 +1277,14 @@
       , '#snf-panel label span,#snf-panel label{overflow-wrap:anywhere}'
       , '.snf-fav-tab-label,.snf-loc-label{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
     ].join('');
-    try {
-      var safe = document.createElement('style');
-      safe.id = 'snf-safe-area';
-      safe.textContent = ':root,html:root{--safe-area-inset-top:0px!important;--safe-top:0px!important;--safe-area-inset-bottom:0px!important;--safe-bottom:0px!important}.nav.top{padding-top:0!important}';
-      (document.head || document.documentElement).appendChild(safe);
-    } catch (e) {}
+    if (settings.diagnostic !== true) {
+      try {
+        var safe = document.createElement('style');
+        safe.id = 'snf-safe-area';
+        safe.textContent = ':root,html:root{--safe-area-inset-top:0px!important;--safe-top:0px!important;--safe-area-inset-bottom:0px!important;--safe-bottom:0px!important}.nav.top{padding-top:0!important}';
+        (document.head || document.documentElement).appendChild(safe);
+      } catch (e) {}
+    }
     (document.head || document.documentElement).appendChild(style);
 
     var panel = document.createElement('div');
@@ -1420,21 +1496,60 @@
     var section = SNF.addPanelSection('Diagnóstico');
     var tgl = SNF.addPanelToggle('diagnostic', 'Modo diagnóstico', false);
     tgl.id = 'snf-diagnostic-toggle';
+    var cb = tgl.querySelector('input[type=checkbox]');
+    if (cb) {
+      cb.onchange = function () {
+        var on = !!cb.checked;
+        settings.diagnostic = on;
+        write(K_SET, settings);
+        if (on) cleanupForDiagnostic();
+        if (B && typeof B.setDiagnosticMode === 'function') {
+          try { B.setDiagnosticMode(on); return; } catch (e) {}
+        }
+        SNF.refresh();
+      };
+    }
     section.appendChild(tgl);
     var note = document.createElement('div');
     note.className = 'snf-empty';
-    note.textContent = 'Desactiva fotos, hidratación, desenfoque y anuncios sin borrar ajustes.';
+    note.textContent = 'Desactiva todos los scripts, estilos y bloqueos nativos (solo deja el panel) y recarga la página.';
     section.appendChild(note);
+  }
+
+  function mountCoreAppActions(section) {
+    if (!B || typeof B.appAction !== 'function' || !section) return;
+    if (!document.getElementById('snf-core-scripts-btn')) {
+      var sb = document.createElement('button');
+      sb.type = 'button';
+      sb.id = 'snf-core-scripts-btn';
+      sb.className = 'snf-panel-item';
+      sb.style.cssText = 'display:block;width:100%;min-height:44px;margin-top:6px;text-align:left;border:1px solid rgba(75,132,230,.45);border-radius:10px;background:rgba(75,132,230,.14);color:#eef5ff;font:600 14px Roboto,sans-serif;padding:8px 12px;cursor:pointer';
+      sb.textContent = (SNF.lang && SNF.lang() === 'en') ? 'Script editor' : 'Editor de scripts';
+      sb.onclick = function () { panelToggle(false); try { B.appAction('scripts'); } catch (e) {} };
+      section.appendChild(sb);
+    }
+    if (!document.getElementById('snf-core-diag-btn')) {
+      var db = document.createElement('button');
+      db.type = 'button';
+      db.id = 'snf-core-diag-btn';
+      db.className = 'snf-panel-item';
+      db.style.cssText = 'display:block;width:100%;min-height:44px;margin-top:6px;text-align:left;border:1px solid rgba(255,255,255,.18);border-radius:10px;background:transparent;color:#d4d9e4;font:14px Roboto,sans-serif;padding:8px 12px;cursor:pointer';
+      db.textContent = (SNF.lang && SNF.lang() === 'en') ? 'Diagnostics' : 'Diagnóstico';
+      db.onclick = function () { panelToggle(false); try { B.appAction('diagnostics'); } catch (e) {} };
+      section.appendChild(db);
+    }
   }
 
   function mountRestoreScripts() {
     if (window.__SNF_IOS_BUNDLE__) return;
-    if (document.getElementById('snf-restore-scripts') || !document.getElementById('snf-panel')) return;
-    var B = SNF.bridge;
-    if (!B || typeof B.restoreBundledScripts !== 'function') return;
+    if (!document.getElementById('snf-panel')) return;
     var section = document.getElementById('snf-diagnostic-toggle');
     section = section ? section.parentNode : null;
     if (!section) return;
+    mountCoreAppActions(section);
+    if (document.getElementById('snf-restore-scripts')) return;
+    var B = SNF.bridge;
+    if (!B || typeof B.restoreBundledScripts !== 'function') return;
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.id = 'snf-restore-scripts';
@@ -1483,7 +1598,7 @@
   function boot() {
     if (!document.body) { setTimeout(boot, 50); return; }
     ui();
-    relocateFloatingControls();
+    if (settings.diagnostic !== true) relocateFloatingControls();
     runTick();
     new MutationObserver(function (records) {
       var relevant = false;
@@ -1503,7 +1618,7 @@
       }
       if (relevant) tickSoon();
     }).observe(document.documentElement, { childList: true, subtree: true });
-    setInterval(function () { ui(); relocateFloatingControls(); runTick(); }, 4000);
+    setInterval(function () { ui(); if (settings.diagnostic !== true) relocateFloatingControls(); runTick(); }, 4000);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();

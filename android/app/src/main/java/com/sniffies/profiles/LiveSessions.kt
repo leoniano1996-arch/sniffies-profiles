@@ -13,6 +13,12 @@ object LiveSessions {
 
     fun currentWeb(): android.webkit.WebView? = current
 
+    fun notifyToggle(id: String, enabled: Boolean, forceReload: Boolean) {
+        val f = factory ?: return
+        val list = sessions?.invoke() ?: emptyList()
+        f.notifyToggleAll(list, id, enabled, forceReload)
+    }
+
     fun hotApply() {
         val f = factory ?: return
         val list = sessions?.invoke() ?: emptyList()

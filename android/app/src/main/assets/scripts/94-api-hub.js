@@ -2,7 +2,7 @@
 // @name         Explorar API
 // @summary      Panel de solo lectura para cuenta, notificaciones, lugares, comunidad, favoritos y bloqueados vía API.
 // @description  Agrega el botón «Explorar» al panel del logo. Consulta cuenta, unidades, última conexión, suscripción (solo estado), notificaciones paginadas, lugares favoritos, clínicas cercanas, grupos de comunidad, favoritos con foto API y lista de bloqueados. Solo lectura y protegido por Modo seguro. Depende de Núcleo y API compartida.
-// @version      1.4.5
+// @version      1.4.6
 // ==/UserScript==
 (function () {
   'use strict';

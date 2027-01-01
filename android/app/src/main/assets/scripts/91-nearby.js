@@ -2,7 +2,7 @@
 // @name         Perfiles cercanos
 // @summary      Lista rápida de perfiles cercanos con datos completos, fotos y filtros locales.
 // @description  Añade «Cercanos» al panel del logo. Consulta GET /api/visitor/current/location y POST /api/advanced-filter/search dentro de la sesión del WebView (sin cambiar tu ubicación). Permite buscar en el centro del mapa actual, filtrar por texto, en línea u ocultar chateados, ver 30 por página y abrir la ficha completa vía POST /api/user/full al tocar una tarjeta. Caché de lista 60 s y de ficha 5 min. Depende de Núcleo y API compartida.
-// @version      1.4.5
+// @version      1.4.6
 // ==/UserScript==
 (function () {
   'use strict';

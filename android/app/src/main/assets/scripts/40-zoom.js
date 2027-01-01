@@ -2,7 +2,7 @@
 // @name         Zoom del mapa
 // @summary      Desbloquea el zoom del mapa aunque MapLibre venga empaquetado y no sea global.
 // @description  Aplica setMaxZoom(24) y setMinZoom(0) al mapa capturado por Núcleo, los mantiene en zoomend/moveend y muestra el estado en el panel. Ajuste: zoom en snf.settings.v1. Depende de Núcleo.
-// @version      1.4.5
+// @version      1.4.6
 // ==/UserScript==
 (function () {
   'use strict';

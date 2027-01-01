@@ -2,7 +2,7 @@
 // @name         Filtro de texto
 // @summary      Busca coincidencias en vivo, oculta chats por texto y resalta los que quieres ver.
 // @description  Se actualiza en vivo al escribir en la barra de filtros o en el panel sin recargar. search muestra solo coincidencias (.snf-hide-search); out oculta coincidencias (.snf-hide-out); keep resalta (.snf-ring). Clave: snf.filter.v1. Depende de Núcleo.
-// @version      1.4.5
+// @version      1.4.6
 // ==/UserScript==
 (function () {
   'use strict';

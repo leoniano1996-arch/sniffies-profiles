@@ -101,6 +101,13 @@ class SessionWebViewFactory(
         injectors[session.id]?.reinject(web)
     }
 
+    fun notifyToggleAll(sessions: List<Session>, id: String, enabled: Boolean, forceReload: Boolean) {
+        sessions.forEach { s ->
+            val web = live[s.id] ?: return@forEach
+            injectors[s.id]?.notifyToggle(web, id, enabled, forceReload)
+        }
+    }
+
     fun hotApplyAll(sessions: List<Session>) {
         sessions.forEach { s ->
             val web = live[s.id] ?: return@forEach

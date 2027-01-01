@@ -2,7 +2,7 @@
 // @name         Bandeja rápida
 // @summary      Bandeja de entrada y lectura rápida de mensajes en modo solo lectura.
 // @description  Añade «Bandeja rápida» al panel del logo. Consulta POST /api/authenticate/current, GET /api/v2/post-authentication/chat-data y GET /api/messages con paginación por earliestLoadedMessageId. Nunca marca mensajes como leídos ni envía mensajes. Alimenta con IDs, nombres y fotos reales a Chateados, Fijados, Favoritos y Archivo. Depende de Núcleo y API compartida.
-// @version      1.4.5
+// @version      1.4.6
 // ==/UserScript==
 (function () {
   'use strict';

@@ -2,7 +2,7 @@
 // @name         Ubicaciones
 // @summary      Sustituye el botón de descargar la app por un selector de ubicaciones con GPS y cambio opcional por API.
 // @description  Reutiliza el botón de instalar la app en la barra inferior para abrir «Ubicaciones». Guarda ubicaciones con nombre, busca con Nominatim, guarda historial de 20 usos y mueve el mapa con flyTo. Incluye el override de geolocalización y un modo opcional (apagado por defecto) para cambiar la ubicación mediante PUT /api/visitor/current/location con aviso de riesgo de suspensión, confirmación previa y límite de 1 cambio cada 60 s. El indicador de ubicación activa vive en la pestaña Ubicaciones y en el panel del logo (sin puntos flotantes sobre el contenido). Depende de Núcleo y API compartida.
-// @version      1.4.5
+// @version      1.4.6
 // ==/UserScript==
 (function () {
   'use strict';

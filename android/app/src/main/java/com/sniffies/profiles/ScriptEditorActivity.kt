@@ -194,7 +194,8 @@ class ScriptEditorActivity : AppCompatActivity() {
                 isChecked = script.enabled
                 setOnCheckedChangeListener { _, checked ->
                     ScriptStore.setEnabled(this@ScriptEditorActivity, script.id, checked)
-                    LiveSessions.hotApply()
+                    LiveSessions.notifyToggle(script.id, checked, !script.bundled)
+                    toast(if (checked) UiLang.t(this@ScriptEditorActivity, "Script activado", "Script enabled") else UiLang.t(this@ScriptEditorActivity, "Script desactivado", "Script disabled"))
                     showList()
                 }
             })

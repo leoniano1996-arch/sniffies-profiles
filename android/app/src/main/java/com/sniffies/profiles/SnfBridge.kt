@@ -87,7 +87,7 @@ class SnfBridge(
     @JavascriptInterface
     fun restoreBundledScripts(): Int {
         val n = ScriptStore.restoreAllBundled(context)
-        main.post { LiveSessions.reload() }
+        main.post { LiveSessions.hotApply(); LiveSessions.reload() }
         return n
     }
 
@@ -100,6 +100,18 @@ class SnfBridge(
     @JavascriptInterface
     fun setSafeMode(on: Boolean) {
         SafeMode.set(context, on)
+    }
+
+    @JavascriptInterface
+    fun isDiagnosticMode(): Boolean = ScriptStore.diagnosticMode(context)
+
+    @JavascriptInterface
+    fun setDiagnosticMode(on: Boolean) {
+        ScriptStore.setDiagnosticMode(context, on)
+        main.post {
+            LiveSessions.hotApply()
+            LiveSessions.reload()
+        }
     }
 
     @JavascriptInterface

@@ -56,10 +56,11 @@ class Injector(
 
             override fun onPageFinished(view: WebView, url: String) {
                 if (session.scriptEnabled) injectIfNeeded(view)
-                view.evaluateJavascript(scaleScript(context), null)
+                if (!ScriptStore.diagnosticMode(context)) view.evaluateJavascript(scaleScript(context), null)
             }
 
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                if (ScriptStore.diagnosticMode(context)) return null
                 val host = request.url?.host ?: return null
                 if (!AdBlock.isAdHost(host)) return null
                 if (!ScriptStore.adsEnabled(context, store, session.id)) return null
@@ -80,7 +81,7 @@ class Injector(
         if (!documentStartOk) return
         startHandlers.forEach { runCatching { it.remove() } }
         startHandlers.clear()
-        val parts = listOf(scaleScript(context)) + ScriptStore.injectionScripts(context)
+        val parts = (if (ScriptStore.diagnosticMode(context)) emptyList() else listOf(scaleScript(context))) + ScriptStore.injectionScripts(context)
         parts.forEach { part ->
             runCatching { WebViewCompat.addDocumentStartJavaScript(web, part, origins) }
                 .onSuccess { startHandlers.add(it) }
@@ -103,6 +104,28 @@ class Injector(
             if (clean.isEmpty() || clean == "null") {
                 ScriptStore.injectionScripts(context).forEach { part ->
                     web.evaluateJavascript(part, null)
+                }
+            }
+        }
+    }
+
+    fun notifyToggle(web: WebView, id: String, enabled: Boolean, forceReload: Boolean) {
+        if (!session.scriptEnabled) return
+        refreshRegistration()
+        if (forceReload) {
+            web.reload()
+            return
+        }
+        val jsId = org.json.JSONObject.quote(id)
+        val js = "(function(){try{return (window.SNF&&SNF.setEnabled)?String(!!SNF.setEnabled($jsId,$enabled)):'false';}catch(e){return 'false';}})()"
+        web.evaluateJavascript(js) { raw ->
+            val ok = raw?.trim()?.trim('"') == "true"
+            if (!ok) {
+                if (enabled) {
+                    val code = ScriptStore.wrapById(context, id)
+                    if (code != null) web.evaluateJavascript(code, null) else web.reload()
+                } else {
+                    web.reload()
                 }
             }
         }

@@ -2,7 +2,7 @@
 // @name         Foto en el chat
 // @summary      Añade «Ocultar mi foto» y «Mostrar mi foto» en el chat, usando la acción propia del sitio.
 // @description  Coloca iconos compactos en app-info-window-upper-controls, junto al pin y al video, y entradas al inicio del menú de tres puntos (profileOptionsContainer). Pulsa los controles nativos hideAllPhotosButton / unhideAllPhotosButton. No guarda estado local. Se reengancha en cambios de ruta. Depende de Núcleo.
-// @version      1.4.5
+// @version      1.4.6
 // ==/UserScript==
 (function () {
   'use strict';
@@ -12,7 +12,7 @@
   function style() {
     if (document.getElementById('snf-photo-style')) return;
     var st = document.createElement('style');
-    st.id = 'snf-photo-style';
+    st.id = 'snf-photo-style'; st.setAttribute('data-snf-mod', 'photo');
     st.textContent = '.snf-photo-actions{display:inline-flex;gap:4px;align-items:center;margin:0 4px;vertical-align:middle}' +
       '.snf-photo-actions button{width:36px;height:36px;border:1px solid rgba(255,255,255,.14);background:rgba(15,30,53,.78);color:#e6c98a;border-radius:18px;padding:0;font:16px/36px Roboto,RedactionSquare,sans-serif;cursor:pointer}' +
       '.snf-photo-menu-item{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 12px;border:0;background:transparent;color:#d4d9e4;font:15px Roboto,RedactionSquare,sans-serif;text-align:left;cursor:pointer}';
@@ -99,6 +99,13 @@
         if (star) star.click();
       }
     }));
+    if (window.SNF && SNF.favorites && typeof SNF.favorites.toggleHeader === 'function') {
+      var favId = SNF.favorites.currentId ? SNF.favorites.currentId() : '';
+      var isFav = favId && SNF.favorites.isFav && SNF.favorites.isFav(favId);
+      menu.appendChild(menuAction(isFav ? '★ Quitar de favoritos' : '☆ Favorito', function () {
+        SNF.favorites.toggleHeader();
+      }));
+    }
     document.documentElement.appendChild(menu);
     var r = anchor.getBoundingClientRect();
     var top = Math.max(8, r.bottom + 4);
@@ -163,6 +170,12 @@
   }
 
   function mount() {
+    if (SNF.diagnostic && SNF.diagnostic()) {
+      closeHeaderMenu();
+      document.querySelectorAll('.snf-photo-actions,.snf-header-more,.snf-photo-menu').forEach(function (el) { el.remove(); });
+      var st = document.getElementById('snf-photo-style'); if (st) st.remove();
+      return;
+    }
     style();
     if (!onChatRoute()) {
       document.querySelectorAll('.snf-photo-actions').forEach(function (el) { el.remove(); });
@@ -192,5 +205,13 @@
   }
 
   hookRoutes();
+  SNF.module('photo', {
+    start: function () { mount(); },
+    stop: function () {
+      closeHeaderMenu();
+      document.querySelectorAll('.snf-photo-actions,.snf-header-more,.snf-photo-menu').forEach(function (el) { el.remove(); });
+      var st = document.getElementById('snf-photo-style'); if (st) st.remove();
+    }
+  });
   SNF.onTick(mount);
 })();

@@ -2,7 +2,7 @@
 // @name         Favoritos
 // @summary      Guarda perfiles con ♥ aunque todavía no hayas chateado con ellos.
 // @description  Pone un botón ♥ en filas de chat, en la vista de perfil, en tarjetas y en el popup del mapa. Guarda id, nombre, avatar y fecha en snf.favorites.v1 (compartida entre sesiones). Reemplaza la pestaña Plus de la barra inferior por ♥ Favoritos. Registra la hoja para el botón Atrás. Depende de Núcleo.
-// @version      1.4.5
+// @version      1.4.6
 // ==/UserScript==
 (function () {
   'use strict';
@@ -133,27 +133,15 @@
     row.classList.toggle('snf-fav-mark', !!favs[id]);
   }
 
-  function placeProfileButton(host, id) {
-    if (!host || !id || !on()) return;
-    var b = host.querySelector(':scope > .snf-profile-fav');
-    if (!b) {
-      b = button(id, { n: nameFrom(host, id), avatar: avatarOf(host) }, 'snf-profile-fav');
-      if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
-      host.appendChild(b);
-    }
-    setBtn(b, id);
-  }
-
   function scanProfiles() {
-    if (!on()) {
+    if ((SNF.diagnostic && SNF.diagnostic()) || !on()) {
       document.querySelectorAll('.snf-profile-fav').forEach(function (b) { b.remove(); });
       return;
     }
+    // 1.4.6: never set position:relative or append buttons inside app-profile-panel / app-profile / #profile / .profile-panel,
+    // because app-profile-panel is position:static with 0px height and its #app-panel child is position:absolute against #app-screen.
+    document.querySelectorAll('app-profile > .snf-profile-fav, app-profile-panel > .snf-profile-fav, #profile > .snf-profile-fav, .profile-panel > .snf-profile-fav').forEach(function (b) { b.remove(); });
     var routeId = idFromRoute();
-    document.querySelectorAll('app-profile, app-profile-panel, #profile, .profile-panel').forEach(function (host) {
-      var id = idFromEl(host) || routeId;
-      if (id) placeProfileButton(host, id);
-    });
     document.querySelectorAll('app-cruiser-card, [data-testid="cruiserCard"]').forEach(function (card) {
       var id = idFromEl(card);
       if (!id) return;
@@ -189,6 +177,18 @@
     document.querySelectorAll('[data-snf-fav]').forEach(function (b) { setBtn(b, b.dataset.snfFav); });
     scanProfiles();
   }
+
+  SNF.favorites = {
+    isFav: function (id) { return !!(id && favs[id]); },
+    currentId: function () { return idFromRoute(); },
+    toggleHeader: function () {
+      var id = idFromRoute();
+      if (!id) return false;
+      var host = document.querySelector('app-info-window-user, app-profile-panel, app-profile-panel-chat') || document.body;
+      toggle(id, { n: nameFrom(host, id), avatar: avatarOf(host) });
+      return !!favs[id];
+    }
+  };
 
   function openProfile(id) {
     location.href = '/profile/' + encodeURIComponent(id);
@@ -432,4 +432,13 @@
     open: openSheet
   };
   window.__SNF_FAVS__ = function () { return favs; };
+  SNF.module('favorites', {
+    start: function () { mount(); paintButtons(); },
+    stop: function () {
+      document.querySelectorAll('.snf-fav,.snf-profile-fav,.snf-fav-tab').forEach(function (el) { el.remove(); });
+      document.querySelectorAll('.snf-fav-mark').forEach(function (el) { el.classList.remove('snf-fav-mark'); });
+      var sh = document.getElementById('snf-fav-sheet'); if (sh) sh.remove();
+      var st = document.getElementById('snf-fav-style'); if (st) st.remove();
+    }
+  });
 })();

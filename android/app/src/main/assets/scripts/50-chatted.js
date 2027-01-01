@@ -2,7 +2,7 @@
 // @name         Ocultar chateados
 // @summary      Oculta de la lista los chats con los que ya hubo mensajes usando IDs reales de la API.
 // @description  Recibe IDs exactos de usuarios chateados desde API compartida (chat-data y mensajes) y los guarda en snf.chats.v1. Usa su propia clase CSS (.snf-hide-chatted) para no interferir con otros filtros. Depende de Núcleo y API compartida.
-// @version      1.4.5
+// @version      1.4.6
 // ==/UserScript==
 (function () {
   'use strict';

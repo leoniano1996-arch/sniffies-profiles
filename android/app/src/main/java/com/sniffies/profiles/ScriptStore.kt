@@ -757,8 +757,10 @@ object ScriptStore {
             "    var store = imported ? scopedStorage() : window.localStorage;\n" +
             "    var GM = {getValue:function(k,d){return Promise.resolve(gm.get(k,d));},setValue:function(k,v){gm.set(k,v);return Promise.resolve();},deleteValue:function(k){gm.del(k);return Promise.resolve();},listValues:function(){return Promise.resolve(gm.list());},addStyle:function(c){return Promise.resolve(gm.addStyle(c));},xmlHttpRequest:gm.xhr,info:gm.info};\n" +
             "    var fn = new Function('unsafeWindow','GM_getValue','GM_setValue','GM_deleteValue','GM_listValues','GM_addStyle','GM_xmlhttpRequest','GM_info','GM','localStorage','fetch', " + src + ");\n" +
+            "    if (window.SNF && SNF.isDisabled && SNF.isDisabled(id)) return;\n" +
             "    window.__snfScripts[id] = ver;\n" +
-            "    var scriptFetch=function(){ return window.fetch.apply(window,arguments); }; fn(window, gm.get, gm.set, gm.del, gm.list, gm.addStyle, gm.xhr, gm.info, GM, store, scriptFetch);\n" +
+            "    window.__snfCurrentMod = id;\n" +
+            "    try { var scriptFetch=function(){ return window.fetch.apply(window,arguments); }; fn(window, gm.get, gm.set, gm.del, gm.list, gm.addStyle, gm.xhr, gm.info, GM, store, scriptFetch); } finally { window.__snfCurrentMod = null; }\n" +
             "    delete window.__snfScriptErrors[id];\n" +
             "  } catch (e) {\n" +
             "    window.__snfScriptErrors[id] = String(e && e.message || e);\n" +
@@ -782,7 +784,18 @@ object ScriptStore {
         prefs(context).edit().putBoolean("safeMode", on).apply()
     }
 
+    @Synchronized
+    fun diagnosticMode(context: Context): Boolean = prefs(context).getBoolean("diagnosticMode", false)
+
+    @Synchronized
+    fun setDiagnosticMode(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean("diagnosticMode", on).apply()
+    }
+
     private fun active(context: Context): List<UserScript> {
+        if (diagnosticMode(context)) {
+            return all(context).filter { it.core && it.code.isNotBlank() }
+        }
         val safe = safeMode(context)
         return all(context).filter { it.enabled && it.code.isNotBlank() && (!safe || it.bundled || it.core) }
     }
@@ -796,6 +809,12 @@ object ScriptStore {
             runCatching { sb.append(wrap(script)).append('\n') }
         }
         return sb.toString()
+    }
+
+    fun wrapById(context: Context, id: String): String? {
+        val s = byId(context, id) ?: return null
+        if (!s.enabled || s.code.isBlank()) return null
+        return runCatching { wrap(s) }.getOrNull()
     }
 
     fun injectionScripts(context: Context): List<String> {

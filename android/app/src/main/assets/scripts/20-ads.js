@@ -2,7 +2,7 @@
 // @name         Anuncios
 // @summary      Oculta anuncios y banners promocionales respetando el interruptor y sin romper la interfaz.
 // @description  Modo suave (por defecto): oculta solo el elemento de anuncio y un envoltorio pequeño cuyo único hijo es ese anuncio. Al desactivar, restaura todo (incluidos los banners promocionales y Sniffies Gear). Ajuste ads y adsMode en snf.settings.v1. Depende de Núcleo.
-// @version      1.4.5
+// @version      1.4.6
 // ==/UserScript==
 (function () {
   'use strict';
@@ -187,7 +187,7 @@
     }
     if (existing) return;
     var st = document.createElement('style');
-    st.id = 'snf-promo-style';
+    st.id = 'snf-promo-style'; st.setAttribute('data-snf-mod', 'ads');
     st.textContent = 'app-advertising-zone-map,app-advertising-zone-map-runtime,app-advertising-zone-context-menu,app-advertising-zone-context-menu-runtime,app-newsletter-signup-card-container{display:none!important;flex:0 0 0!important;width:0!important;min-width:0!important;height:0!important;min-height:0!important;overflow:hidden!important;margin:0!important;padding:0!important}' +
       '#chat-profile-messages-container,.chat-messages-panel,chat-text-message,chat-photo-message{visibility:visible!important;opacity:1!important}';
     (document.head || document.documentElement).appendChild(st);
@@ -277,5 +277,6 @@
     section.appendChild(mode);
   }
 
+  SNF.module('ads', { start: function () { lastOn = null; mount(); apply(); }, stop: function () { undoAll(); syncPromoStyle(false); var t = document.getElementById('snf-ads-toggle'); if (t) t.remove(); var m = document.getElementById('snf-ads-mode'); if (m) m.remove(); lastOn = null; } });
   SNF.onTick(function () { mount(); apply(); });
 })();

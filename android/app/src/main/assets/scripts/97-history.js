@@ -2,7 +2,7 @@
 // @name         Historial
 // @summary      Recuerda perfiles vistos, con nombre y fotos, en el panel.
 // @description  Al abrir un perfil (/profile/:id) guarda id, nombre y fotos visibles en snf.history.v1 solo cuando hay cambios y los lista en el panel. Depende de Núcleo.
-// @version      1.4.5
+// @version      1.4.6
 // ==/UserScript==
 (function () {
   'use strict';

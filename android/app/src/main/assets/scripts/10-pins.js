@@ -2,7 +2,7 @@
 // @name         Fijados y notas
 // @summary      Estrella en cada chat para fijarlo arriba, añadir una nota y mostrarlo en la pestaña de fijados.
 // @description  Añade ☆/★ a cada fila de chat real (chat-list-vertical-item / tr.chatholder-row-item). Al tocar se fija arriba; mantener pulsado oculta el perfil (lista negra). Renderiza los fijados de la app en app-chat-list-pinned usando datos limpios (nombre y avatar de la API) sin cachear HTML de filas. Sustituye el pin de cabecera por ★ dorada. Clave compartida entre sesiones: snf.pins.v1. Depende de Núcleo.
-// @version      1.4.5
+// @version      1.4.6
 // ==/UserScript==
 (function () {
   'use strict';
@@ -405,4 +405,12 @@
   });
   SNF.onRow(function (row, id) { if (id) star(row, id); });
   SNF.onTick(function (rows) { mount(); layout(rows); render(); renderPinnedTab(); headerPin(); });
+  SNF.module('pins', {
+    start: function () { SNF.refresh(); },
+    stop: function () {
+      document.querySelectorAll('.snf-star,.snf-header-pin,.snf-our-pin-row').forEach(function (el) { el.remove(); });
+      document.querySelectorAll('.snf-pinned,.snf-pinned-host').forEach(function (el) { el.classList.remove('snf-pinned', 'snf-pinned-host'); });
+      var st = document.getElementById('snf-pins-style'); if (st) st.remove();
+    }
+  });
 })();

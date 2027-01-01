@@ -2,7 +2,7 @@
 // @name         Copiar, pegar y restaurar
 // @summary      Copia o pega los fijados y restaura los ajustes.
 // @description  Añade al panel los botones copiar, pegar y restaurar. Copiar pone el JSON de snf.pins.v1 en el portapapeles; pegar lo reemplaza; restaurar borra ajustes y filtros. Depende de Núcleo.
-// @version      1.4.5
+// @version      1.4.6
 // ==/UserScript==
 (function () {
   'use strict';

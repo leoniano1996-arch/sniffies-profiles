@@ -2,7 +2,7 @@
 // @name         Barra de filtros
 // @summary      Muestra los filtros de la app en la lista de chats y en la hoja de filtros de Sniffies.
 // @description  Barra compacta arriba de la lista de chats (/chat) con búsqueda en vivo (muestra coincidencias) y chips «Ocultar chateados» y «Lista negra». Sección «Filtros de la app» al inicio de app-upper-nav-layer-panel. Depende de Núcleo.
-// @version      1.4.5
+// @version      1.4.6
 // ==/UserScript==
 (function () {
   'use strict';
@@ -13,7 +13,7 @@
   function style() {
     if (document.getElementById('snf-filterbar-style')) return;
     var st = document.createElement('style');
-    st.id = 'snf-filterbar-style';
+    st.id = 'snf-filterbar-style'; st.setAttribute('data-snf-mod', 'filterbar');
     st.textContent = '#snf-filterbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px;background:rgba(7,16,30,.92);border-bottom:1px solid rgba(255,255,255,.08)}' +
       '#snf-filterbar input{flex:1;min-width:120px;min-height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:#0f1e35;color:#d4d9e4;padding:6px 10px;font:14px Roboto,RedactionSquare,sans-serif}' +
       '.snf-chip{min-height:36px;border-radius:999px;border:1px solid rgba(230,201,138,.45);background:rgba(15,30,53,.9);color:#d4d9e4;padding:6px 10px;font:13px Roboto,RedactionSquare,sans-serif;cursor:pointer}' +
@@ -116,4 +116,12 @@
   }
 
   SNF.onTick(function () { style(); mountBar(); mountSheet(); });
+  SNF.module('filterbar', {
+    start: function () { SNF.refresh(); },
+    stop: function () {
+      var fb = document.getElementById('snf-filterbar'); if (fb) fb.remove();
+      var af = document.getElementById('snf-app-filters'); if (af) af.remove();
+      var st = document.getElementById('snf-filterbar-style'); if (st) st.remove();
+    }
+  });
 })();

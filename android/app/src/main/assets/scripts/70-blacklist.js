@@ -2,7 +2,7 @@
 // @name         Lista negra
 // @summary      Oculta perfiles marcados manteniendo pulsada la estrella.
 // @description  Mantiene snf.black.v1 en memoria (actualizado vía SNF.onStorage) y oculta esas filas con su propia clase (.snf-hide-black). Depende de Núcleo.
-// @version      1.4.5
+// @version      1.4.6
 // ==/UserScript==
 (function () {
   'use strict';

@@ -2,7 +2,7 @@
 // @name         Chat unificado
 // @summary      Muestra juntas las conversaciones de todas las cuentas en Android, activo por defecto y protegido por Modo seguro.
 // @description  Abre una vista de solo lectura de la app con las conversaciones de todas las cuentas guardadas. Desactivado de forma predeterminada.
-// @version      1.4.5
+// @version      1.4.6
 // ==/UserScript==
 (function () {
   'use strict';

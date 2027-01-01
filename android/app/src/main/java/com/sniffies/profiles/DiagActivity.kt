@@ -71,6 +71,7 @@ class DiagActivity : AppCompatActivity() {
         sb.append(UiLang.t(this@DiagActivity, "Ruta de inyección: ", "Injection path: ")).append(Diag.injectionPath).append('\n')
         sb.append(UiLang.t(this@DiagActivity, "Modo seguro: ", "Safe mode: ")).append(ScriptStore.safeMode(this)).append('\n')
         sb.append(UiLang.t(this@DiagActivity, "Modo seguro API: ", "API safe mode: ")).append(SafeMode.enabled(this)).append('\n')
+        sb.append(UiLang.t(this@DiagActivity, "Modo diagnóstico: ", "Diagnostic mode: ")).append(ScriptStore.diagnosticMode(this)).append('\n')
         val pending = ScriptStore.updatesAvailable(this)
         sb.append(UiLang.t(this@DiagActivity, "Scripts incluidos con actualización pendiente: ", "Bundled scripts with pending update: ")).append(if (pending.isEmpty()) "0" else pending.sorted().joinToString(", ")).append('\n')
         sb.append("\nScripts:\n")
