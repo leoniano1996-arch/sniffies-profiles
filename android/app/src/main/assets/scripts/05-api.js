@@ -163,52 +163,9 @@
     });
   }
 
-  function hookNetworkOnce() {
-    if (window.__SNF_API_HOOK__) return;
-    window.__SNF_API_HOOK__ = true;
-    try {
-      var origFetch = window.fetch;
-      window.fetch = function (input, init) {
-        var url = typeof input === 'string' ? input : (input && input.url) || '';
-        learnHost(url);
-        var path = matchObservedPath(url);
-        var p = origFetch.apply(this, arguments);
-        if (path && !(init && init.__snfInternal)) {
-          p.then(function (res) {
-            if (!res) return;
-            if (res.status === 205 && path === '/api/authenticate/current') { clearCaches(); return; }
-            if (res.status >= 200 && res.status < 300) {
-              try { res.clone().json().then(function (j) { emitObserved(path, url, j, res.status); }).catch(function () {}); } catch (e) {}
-            }
-          }).catch(function () {});
-        }
-        return p;
-      };
-    } catch (e) {}
-    try {
-      var origOpen = XMLHttpRequest.prototype.open;
-      var origSend = XMLHttpRequest.prototype.send;
-      XMLHttpRequest.prototype.open = function (method, url) {
-        this.__snfUrl = String(url || '');
-        learnHost(this.__snfUrl);
-        return origOpen.apply(this, arguments);
-      };
-      XMLHttpRequest.prototype.send = function () {
-        var url = this.__snfUrl || '';
-        var path = matchObservedPath(url);
-        if (path) {
-          this.addEventListener('load', function () {
-            if (this.status === 205 && path === '/api/authenticate/current') { clearCaches(); return; }
-            if (this.status >= 200 && this.status < 300 && this.responseText) {
-              try { emitObserved(path, url, JSON.parse(this.responseText), this.status); } catch (e) {}
-            }
-          });
-        }
-        return origSend.apply(this, arguments);
-      };
-    } catch (e) {}
-  }
-  hookNetworkOnce();
+  // Do not wrap window.fetch or XMLHttpRequest. Site requests must pass untouched.
+  // Profile directory updates come only from our own request() calls.
+
 
   function parseDateMs(v) {
     if (v == null) return 0;
@@ -630,6 +587,7 @@
   }
 
   function renderPhoto(container, userId, preferred, opts) {
+    if (diagnosticOn()) return;
     opts = opts || {};
     installPhotoStyle();
     var id = userId ? String(userId) : '';
@@ -1788,6 +1746,7 @@
                   cache.profiles[p.id] = { data: p, at: Date.now() };
                 }
               }
+              try { emitObserved(cleanPath, url, data, st); } catch (e) {}
               return finish({ ok: true, status: st, data: data });
             });
           }).catch(function (err) {
@@ -1892,7 +1851,12 @@
     });
   }
 
+  function diagnosticOn() {
+    try { return !!(SNF.diagnostic && SNF.diagnostic()); } catch (e) { return false; }
+  }
+
   function hydratePageAvatars() {
+    if (diagnosticOn()) return;
     var now = Date.now();
     if (now - lastHydrateAt < 2500) return;
     lastHydrateAt = now;
@@ -1993,6 +1957,10 @@
       }
       var panel = document.getElementById('snf-panel');
       if (panel && (!safeRow || !safeRow.isConnected || !panel.classList.contains('snf-hide'))) drawSafeMode(false);
+      if (diagnosticOn()) {
+        document.querySelectorAll('.snf-photo-blur').forEach(function (el) { el.classList.remove('snf-photo-blur'); el.style.filter = ''; });
+        document.querySelectorAll('.snf-photo-reveal').forEach(function (el) { el.remove(); });
+      }
       hydratePageAvatars();
     } catch (e) {}
   }

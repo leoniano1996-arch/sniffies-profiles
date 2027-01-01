@@ -215,6 +215,11 @@
   }
 
   function apply() {
+    if (SNF.diagnostic && SNF.diagnostic()) {
+      undoAll();
+      syncPromoStyle(false);
+      return;
+    }
     var active = on();
     var mode = aggressive() ? 'aggressive' : 'soft';
     if (lastOn !== active || lastMode !== mode) {

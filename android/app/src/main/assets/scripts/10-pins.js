@@ -379,6 +379,27 @@
     if (starBtn.title !== tip) starBtn.title = tip;
   }
 
+  SNF.pins = SNF.pins || {};
+  SNF.pins.toggleHeader = function () {
+    var id = currentChatId();
+    if (!id) {
+      var panel = document.querySelector('app-profile-panel, app-profile-panel-chat, [data-user-id]');
+      id = panel && (panel.getAttribute('data-user-id') || '');
+    }
+    if (!id) {
+      var m = location.pathname.match(/\/profile\/([^/]+)/);
+      id = m ? m[1] : '';
+    }
+    if (!id) return;
+    if (pins[id]) delete pins[id];
+    else pins[id] = { n: headerProfileName(id), avatar: (SNF.api && SNF.api.lookupAvatar(id)) || '', s: SNF.session, t: Date.now() };
+    save();
+    SNF.refresh();
+    render();
+    renderPinnedTab();
+    headerPin();
+  };
+
   SNF.onStorage(function (key, val) {
     if (key === K_PINS) { pins = val || {}; lastPanelSig = ''; lastTabSig = ''; render(); renderPinnedTab(); }
   });

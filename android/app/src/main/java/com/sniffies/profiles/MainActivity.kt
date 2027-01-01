@@ -204,6 +204,20 @@ class MainActivity : AppCompatActivity() {
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
             binding.profileBar.setPadding(bars.left, bars.top, bars.right, 0)
             v.setPadding(0, 0, 0, ime.bottom)
+            val collapsed = binding.profileBar.visibility != android.view.View.VISIBLE
+            val topPx = if (collapsed) bars.top else 0
+            val cssTop = topPx / resources.displayMetrics.density
+            LiveSessions.currentWeb()?.evaluateJavascript(
+                "document.documentElement.style.setProperty('--snf-safe-top','" + cssTop + "px')",
+                null
+            )
+            val handleTop = if (collapsed) bars.top else 0
+            (binding.btnBarHandle.layoutParams as? android.widget.FrameLayout.LayoutParams)?.let { lp ->
+                lp.gravity = android.view.Gravity.TOP or android.view.Gravity.END
+                lp.topMargin = handleTop
+                lp.marginEnd = (8 * resources.displayMetrics.density).toInt()
+                binding.btnBarHandle.layoutParams = lp
+            }
             insets
         }
         ViewCompat.requestApplyInsets(binding.root)

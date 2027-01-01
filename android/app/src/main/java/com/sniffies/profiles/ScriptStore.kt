@@ -171,6 +171,7 @@ object ScriptStore {
         migrate141(context)
         migrate142(context)
         migrate143(context)
+        migrate144(context)
 
         if (!migrated) {
             val legacy = legacyFile(context)
@@ -557,6 +558,27 @@ object ScriptStore {
         }
         persist(context)
         prefs(context).edit().putBoolean("migrated143", true).apply()
+    }
+
+
+    /** 1.4.4: fotos, red del sitio y cabecera. Conserva los scripts editados por el usuario. */
+    private fun migrate144(context: Context) {
+        if (prefs(context).getBoolean("migrated144", false)) return
+        val bundledById = bundledList(context).associateBy { it.id }
+        stored.filter { it.bundled && !it.edited }.forEach { s ->
+            bundledById[s.id]?.let { b ->
+                runCatching {
+                    val code = bundledCode(context, b.file)
+                    val meta = parseHeader(code)
+                    s.code = code
+                    s.summary = meta.summary ?: s.summary
+                    s.description = meta.description ?: s.description
+                    s.version = meta.version ?: s.version
+                }
+            }
+        }
+        persist(context)
+        prefs(context).edit().putBoolean("migrated144", true).apply()
     }
 
     private fun disableFullSuite(context: Context) {

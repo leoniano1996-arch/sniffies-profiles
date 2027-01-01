@@ -66,18 +66,77 @@
     return b;
   }
 
+  function closeHeaderMenu() {
+    var m = document.getElementById('snf-header-menu');
+    if (m) m.remove();
+  }
+
+  function menuAction(label, fn) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      closeHeaderMenu();
+      fn();
+    });
+    return b;
+  }
+
+  function openHeaderMenu(anchor) {
+    closeHeaderMenu();
+    var menu = document.createElement('div');
+    menu.id = 'snf-header-menu';
+    menu.className = 'snf-header-menu';
+    menu.setAttribute('role', 'menu');
+    menu.appendChild(menuAction('🙈 Ocultar mi foto', function () { clickNative(true); }));
+    menu.appendChild(menuAction('👁 Mostrar mi foto', function () { clickNative(false); }));
+    menu.appendChild(menuAction('☆ Fijar chat', function () {
+      if (window.SNF && SNF.pins && typeof SNF.pins.toggleHeader === 'function') SNF.pins.toggleHeader();
+      else {
+        var star = document.querySelector('.snf-header-pin');
+        if (star) star.click();
+      }
+    }));
+    document.documentElement.appendChild(menu);
+    var r = anchor.getBoundingClientRect();
+    var top = Math.max(8, r.bottom + 4);
+    var left = Math.min(window.innerWidth - 220, Math.max(8, r.right - 210));
+    menu.style.top = top + 'px';
+    menu.style.left = left + 'px';
+    setTimeout(function () {
+      document.addEventListener('click', function away(ev) {
+        if (menu.contains(ev.target) || anchor.contains(ev.target)) return;
+        closeHeaderMenu();
+        document.removeEventListener('click', away, true);
+      }, true);
+    }, 0);
+  }
+
   function mountHeader() {
     var host = headerHost();
     if (!host) return;
-    if (host.querySelector('.snf-photo-actions')) return;
-    var box = document.createElement('span');
-    box.className = 'snf-photo-actions';
-    box.appendChild(iconButton(true));
-    box.appendChild(iconButton(false));
-    var pin = host.querySelector('.snf-header-pin, .fa-thumbtack, [class*="thumbtack"]');
-    var anchor = pin ? (pin.closest('button, a') || pin) : null;
-    if (anchor && anchor.parentElement) anchor.parentElement.insertBefore(box, anchor);
-    else host.appendChild(box);
+    host.querySelectorAll('.snf-photo-actions').forEach(function (el) { el.remove(); });
+    var star = host.querySelector('.snf-header-pin');
+    if (star) star.style.setProperty('display', 'none', 'important');
+    if (host.querySelector('.snf-header-more')) return;
+    var more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'snf-header-more';
+    more.textContent = '⋯';
+    more.title = 'Más acciones';
+    more.setAttribute('aria-label', 'Más acciones');
+    more.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (document.getElementById('snf-header-menu')) closeHeaderMenu();
+      else openHeaderMenu(more);
+    });
+    var pin = host.querySelector('.fa-thumbtack, [class*="thumbtack"]');
+    var anchor = pin ? (pin.closest('button, a, span') || pin) : null;
+    if (anchor && anchor.parentElement) anchor.parentElement.insertBefore(more, anchor);
+    else host.appendChild(more);
   }
 
   function menuItem(hide) {

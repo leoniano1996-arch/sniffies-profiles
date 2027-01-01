@@ -8,7 +8,7 @@
   'use strict';
   if (window.SNF && window.SNF.version) return;
 
-  var VERSION = '1.4.3';
+  var VERSION = '1.4.4';
   var HOST = location.hostname;
   var LOCAL = HOST === 'localhost' || HOST === '127.0.0.1';
   var REMOTE = /(^|\.)sniffies\.com$/.test(HOST);
@@ -570,6 +570,7 @@
       lab.appendChild(document.createTextNode(label));
       return lab;
     },
+    diagnostic: function () { return settings.diagnostic === true; },
     openPanel: function (open) { panelToggle(open); },
     registerSheet: registerSheet,
     unregisterSheet: unregisterSheet,
@@ -1414,7 +1415,40 @@
     } catch (e) {}
   };
 
-  SNF.onTick(function () { hookLogo(); relocateFloatingControls(); fillViewport(); });
+  function mountDiagnostic() {
+    if (document.getElementById('snf-diagnostic-toggle') || !document.getElementById('snf-panel')) return;
+    var section = SNF.addPanelSection('Diagnóstico');
+    var tgl = SNF.addPanelToggle('diagnostic', 'Modo diagnóstico', false);
+    tgl.id = 'snf-diagnostic-toggle';
+    section.appendChild(tgl);
+    var note = document.createElement('div');
+    note.className = 'snf-empty';
+    note.textContent = 'Desactiva fotos, hidratación, desenfoque y anuncios sin borrar ajustes.';
+    section.appendChild(note);
+  }
+
+  function applySafeArea() {
+    var root = document.documentElement;
+    var top = 0;
+    try {
+      var raw = getComputedStyle(root).getPropertyValue('--snf-safe-top').trim();
+      top = parseFloat(raw) || 0;
+    } catch (e) {}
+    if (!document.getElementById('snf-safe-style')) {
+      var st = document.createElement('style');
+      st.id = 'snf-safe-style';
+      st.textContent = [
+        '.panel-upper-controls,.info-window-upper-controls,app-info-window-upper-controls,.nav.top,#top-nav-zone{padding-top:max(env(safe-area-inset-top, 0px), var(--snf-safe-top, 0px))!important;box-sizing:border-box}',
+        '#snf-panel{top:max(56px, calc(env(safe-area-inset-top, 0px) + 12px))!important}',
+        '.snf-header-more{min-width:44px;min-height:44px;width:44px;height:44px;border:0;background:transparent;color:#e6c98a;font-size:22px;line-height:44px;padding:0;cursor:pointer}',
+        '.snf-header-menu{position:fixed;z-index:2147483400;min-width:210px;background:#0f1e35;color:#d4d9e4;border:1px solid rgba(230,201,138,.35);border-radius:12px;padding:6px;box-shadow:0 8px 24px #0008}',
+        '.snf-header-menu button{display:block;width:100%;min-height:44px;text-align:left;border:0;background:transparent;color:#e6c98a;font:15px Roboto,sans-serif;padding:8px 12px;cursor:pointer}'
+      ].join('');
+      (document.head || root).appendChild(st);
+    }
+  }
+
+  SNF.onTick(function () { hookLogo(); relocateFloatingControls(); fillViewport(); mountDiagnostic(); applySafeArea(); });
 
   var OWN_UI = '#snf-panel,#snf-nearby-sheet,#snf-inbox-sheet,#snf-fav-sheet,#snf-loc-sheet,#snf-filterbar,#snf-app-filters,#snf-native-spacing-host,#snf-detector-btn';
 
