@@ -8,7 +8,7 @@
   'use strict';
   if (window.SNF && window.SNF.version) return;
 
-  var VERSION = '1.4.1';
+  var VERSION = '1.4.2';
   var HOST = location.hostname;
   var LOCAL = HOST === 'localhost' || HOST === '127.0.0.1';
   var REMOTE = /(^|\.)sniffies\.com$/.test(HOST);

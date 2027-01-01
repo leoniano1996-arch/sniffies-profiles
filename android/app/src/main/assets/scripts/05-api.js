@@ -1835,9 +1835,63 @@
     });
   }
 
-  // Lightweight throttled DOM avatar hydrator for chat rows, chat headers & cards
+  // Fill only missing or failed visible avatars. Never rewrite a native image that
+  // loaded or is still loading, and never touch the hidden loader images that paint
+  // the profile-sheet background (img.hidden-img / #profile-image).
   var lastHydrateAt = 0;
   var hydrateQueued = {};
+
+  function isProfileLoaderImage(im) {
+    if (!im) return false;
+    if (im.classList && im.classList.contains('hidden-img')) return true;
+    if (im.id === 'profile-image') return true;
+    if (im.closest && im.closest('#profile-photo, .profile-image-container, [data-testid="userProfileImage"], #profile-photo-container, app-profile-panel')) return true;
+    try {
+      var cs = getComputedStyle(im);
+      if (cs.display === 'none' || cs.visibility === 'hidden') return true;
+    } catch (e) {}
+    return false;
+  }
+
+  function imageBroken(im) {
+    if (!im || isProfileLoaderImage(im)) return false;
+    var src = im.getAttribute('src') || '';
+    if (!src) return true;
+    if (/placeholder|default-avatar|EMPTY_PRIMARY|blank/i.test(src)) return true;
+    // complete + zero size means the request failed. Still-loading images are complete=false.
+    if (im.complete && im.naturalWidth === 0) return true;
+    return false;
+  }
+
+  function assignAvatar(im, url) {
+    if (!im || !url || isProfileLoaderImage(im)) return;
+    if (!imageBroken(im) && im.getAttribute('src')) return;
+    var cleanUrl = String(url).replace(/#snf-nsfw$/, '');
+    if (!cleanUrl || im.getAttribute('src') === cleanUrl) return;
+    var original = im.getAttribute('src') || '';
+    var originalBg = '';
+    var host = im.closest && im.closest('.profile-image-container, [data-testid="userProfileImage"]');
+    if (host) originalBg = host.style.backgroundImage || '';
+    im.dataset.snfOrigSrc = original;
+    im.src = cleanUrl;
+    if (isNsfwPhoto(url)) {
+      im.style.filter = 'blur(8px)';
+      im.title = (SNF.lang && SNF.lang() === 'en') ? 'Tap to view' : 'Toca para ver';
+      if (!im.dataset.snfReveal) {
+        im.dataset.snfReveal = '1';
+        im.addEventListener('click', function () {
+          im.style.filter = '';
+        });
+      }
+    }
+    im.addEventListener('error', function restore() {
+      im.removeEventListener('error', restore);
+      if (original && im.getAttribute('src') !== original) im.src = original;
+      else if (!original) im.removeAttribute('src');
+      if (host && originalBg) host.style.backgroundImage = originalBg;
+    });
+  }
+
   function hydratePageAvatars() {
     var now = Date.now();
     if (now - lastHydrateAt < 2500) return;
@@ -1845,48 +1899,33 @@
     try {
       var rows = [];
       if (SNF.chatRows) rows = rows.concat(SNF.chatRows());
-      document.querySelectorAll('app-profile-panel-chat,app-info-window-upper-controls,app-cruiser-card,[data-user-id],[data-userid]').forEach(function (el) {
+      document.querySelectorAll('app-cruiser-card,[data-user-id],[data-userid]').forEach(function (el) {
         if (!ownPageElement(el)) rows.push(el);
       });
       var fetchedOne = false;
       for (var i = 0; i < rows.length && i < 60; i++) {
         var el = rows[i];
         if (!el || ownPageElement(el)) continue;
+        if (el.closest && el.closest('app-profile-panel, #profile-photo, .profile-image-container')) continue;
         var uid = pageId(el);
         if (!uid || uid === myId) continue;
         var imgs = el.querySelectorAll('img');
         var targetImg = null;
         for (var j = 0; j < imgs.length; j++) {
-          var im = imgs[j];
-          var src = im.getAttribute('src') || '';
-          var broken = (im.complete && im.naturalWidth === 0) || !src || /placeholder|default|blank/i.test(src);
-          if (broken) { targetImg = im; break; }
+          if (imageBroken(imgs[j])) { targetImg = imgs[j]; break; }
         }
         if (!targetImg) continue;
         var known = knownPhoto(uid, '') || (directory[uid] && directory[uid].avatar) || '';
         if (known) {
-          var cleanUrl = known.replace(/#snf-nsfw$/, '');
-          if (targetImg.src !== cleanUrl) {
-            targetImg.src = cleanUrl;
-            if (isNsfwPhoto(known)) {
-              targetImg.style.filter = 'blur(8px)';
-              targetImg.title = (SNF.lang && SNF.lang() === 'en') ? 'Tap to view' : 'Toca para ver';
-            }
-          }
+          assignAvatar(targetImg, known);
         } else if (!fetchedOne && !hydrateQueued[uid] && Date.now() >= backoffUntil && elementVisible(targetImg)) {
           fetchedOne = true;
           hydrateQueued[uid] = true;
-          fetchProfile(uid).then(function (r) {
-            if (r && r.ok && r.profile && r.profile.avatar) {
-              var u = r.profile.avatar.replace(/#snf-nsfw$/, '');
-              try {
-                if (targetImg.isConnected && (!targetImg.naturalWidth || !targetImg.getAttribute('src'))) {
-                  targetImg.src = u;
-                  if (isNsfwPhoto(r.profile.avatar)) targetImg.style.filter = 'blur(8px)';
-                }
-              } catch (e) {}
-            }
-          });
+          (function (img, id) {
+            fetchProfile(id).then(function (r) {
+              if (r && r.ok && r.profile && r.profile.avatar) assignAvatar(img, r.profile.avatar);
+            });
+          })(targetImg, uid);
         }
       }
     } catch (e) {}

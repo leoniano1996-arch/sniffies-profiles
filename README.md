@@ -4,7 +4,7 @@
 
 ## Español
 
-Cliente no oficial para Android que carga Sniffies en un WebView e inyecta userscripts modulares. Versión **1.4.1** (versionCode 12). El panel principal se abre tocando el **logotipo de Sniffies** (insignia ★). Los controles están en ese panel o en la barra inferior; no hay botones flotantes sobre el contenido.
+Cliente no oficial para Android que carga Sniffies en un WebView e inyecta userscripts modulares. Versión **1.4.2** (versionCode 13). El panel principal se abre tocando el **logotipo de Sniffies** (insignia ★). Los controles están en ese panel o en la barra inferior; no hay botones flotantes sobre el contenido.
 
 **Idioma:** la interfaz que añade la app (panel del logo, Cercanos, Bandeja rápida, Favoritos, Ubicaciones, filtros, fotos, Tweaks y el editor de scripts de Android) está en español e inglés. Por defecto sigue el idioma del dispositivo o del navegador: inglés si empieza por `en`, y español en cualquier otro caso. Para cambiarlo, abre el panel tocando el logotipo de Sniffies y usa el selector **Idioma** (Automático, Español o Inglés). La elección se guarda y se aplica al momento, también en los menús nativos de Android. No cambia los textos propios del sitio de Sniffies.
 
@@ -13,6 +13,8 @@ Cliente no oficial para Android que carga Sniffies en un WebView e inyecta users
 > ⚠️ **Riesgo de suspensión:** cambiar la ubicación de la cuenta mediante la API puede infringir las condiciones de Sniffies y provocar la **suspensión de la cuenta**. Esta opción está **desactivada por defecto**. Hay que activarla explícitamente en **Ubicaciones**, confirmar cada cambio y esperar al menos **60 segundos** entre cambios. La acción **Volver a mi ubicación real** restaura la ubicación real.
 
 ### Funciones
+- **1.4.2:** las fotos de la ficha de perfil ya no se ponen negras. La hidratación de avatares no reemplaza las imágenes ocultas que Sniffies usa para pintar el fondo de la ficha, incluido el sprite de las fotos difuminadas.
+
 - **Cuentas:** al inicio del panel del logotipo muestra la cuenta activa y permite cambiar entre sesiones aisladas, agregar una cuenta, renombrarla o eliminarla. No hace falta abrir la barra de sesiones, que sigue contraída.
 - **Chat unificado (Android):** activado por defecto (se puede pausar en el panel). Muestra en una vista de solo lectura de la app las conversaciones de todas las cuentas guardadas, ordenadas por fecha y marcadas con el nombre y color de cada cuenta, respetando los límites del Modo seguro. Para responder, usa **Abrir en esta cuenta**.
 - **Fotos públicas:** prioriza las fotos SFW. Si solo hay una foto pública NSFW, la muestra desenfocada hasta que toques **Tocar para ver**. No muestra fotos privadas, restringidas o pendientes. El bloqueo de anuncios conserva los elementos que contienen fotos de Sniffies.
@@ -59,7 +61,7 @@ Este proyecto se distribuye bajo **GNU GPL v3.0** ([LICENSE](LICENSE)). Se eligi
 
 ## English
 
-Unofficial Android client that loads Sniffies in a WebView and injects modular userscripts. Version **1.4.1** (versionCode 12). Open the main panel by tapping the **Sniffies logo** (★ badge). Controls live in that panel or in the bottom bar; no floating buttons cover the content.
+Unofficial Android client that loads Sniffies in a WebView and injects modular userscripts. Version **1.4.2** (versionCode 13). Open the main panel by tapping the **Sniffies logo** (★ badge). Controls live in that panel or in the bottom bar; no floating buttons cover the content.
 
 **Language:** the interface added by the app (logo panel, Nearby, Quick inbox, Favorites, Locations, filters, photos, Tweaks, and the Android script editor) is available in Spanish and English. By default it follows the device or browser language: English if it starts with `en`, otherwise Spanish. To change it, open the panel by tapping the Sniffies logo and use the **Language** selector (Automatic, Spanish, or English). The choice is saved and applied immediately, including in the native Android menus. It does not change Sniffies’ own site text.
 
@@ -68,6 +70,8 @@ Unofficial Android client that loads Sniffies in a WebView and injects modular u
 > ⚠️ **Risk of account suspension:** changing your account location through the API may violate Sniffies' terms and result in **account suspension**. This feature is **off by default**. You must explicitly enable it in **Ubicaciones**, confirm every change, and wait at least **60 seconds** between changes. **Volver a mi ubicación real** restores your real location.
 
 ### Features
+- **1.4.2:** profile-sheet photos no longer turn black. Avatar hydration no longer rewrites the hidden loader images Sniffies uses to paint the profile background, including the sprite used for blurred photos.
+
 - **Accounts:** the top of the logo panel shows the active account and lets you switch between isolated sessions, add an account, rename it, or delete it. There is no need to open the session bar, which remains collapsed.
 - **Unified chat (Android):** on by default (can be toggled in the panel), protected by Safe mode rate limiting. A read-only app view shows conversations from all saved accounts, sorted by date and labeled with each account's name and color. It refreshes when opened or manually. To reply, use **Open in this account**.
 - **Public photos:** prefers SFW photos. If only a public NSFW photo exists, it is blurred until you tap **Tap to view**. Private, restricted, and pending photos are excluded. Ad blocking preserves elements containing Sniffies photos.
