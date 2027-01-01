@@ -4,7 +4,7 @@
 
 ## Español
 
-Cliente no oficial para Android que carga Sniffies en un WebView e inyecta userscripts modulares. Versión **1.4.6** (versionCode 17). El panel principal se abre tocando el **logotipo de Sniffies** (insignia ★). Los controles están en ese panel o en la barra inferior; no hay botones flotantes sobre el contenido.
+Cliente no oficial para Android que carga Sniffies en un WebView e inyecta userscripts modulares. Versión **1.4.7** (versionCode 18). El panel principal se abre tocando el **logotipo de Sniffies** (insignia ★). Los controles están en ese panel o en la barra inferior; no hay botones flotantes sobre el contenido.
 
 **Idioma:** la interfaz que añade la app (panel del logo, Cercanos, Bandeja rápida, Favoritos, Ubicaciones, filtros, fotos, Tweaks y el editor de scripts de Android) está en español e inglés. Por defecto sigue el idioma del dispositivo o del navegador: inglés si empieza por `en`, y español en cualquier otro caso. Para cambiarlo, abre el panel tocando el logotipo de Sniffies y usa el selector **Idioma** (Automático, Español o Inglés). La elección se guarda y se aplica al momento, también en los menús nativos de Android. No cambia los textos propios del sitio de Sniffies.
 
@@ -13,6 +13,7 @@ Cliente no oficial para Android que carga Sniffies en un WebView e inyecta users
 > ⚠️ **Riesgo de suspensión:** cambiar la ubicación de la cuenta mediante la API puede infringir las condiciones de Sniffies y provocar la **suspensión de la cuenta**. Esta opción está **desactivada por defecto**. Hay que activarla explícitamente en **Ubicaciones**, confirmar cada cambio y esperar al menos **60 segundos** entre cambios. La acción **Volver a mi ubicación real** restaura la ubicación real.
 
 ### Funciones
+- **1.4.7:** actualizaciones automáticas de scripts OTA firmadas (ECDSA P-256 + verificación SHA-256 por script) al iniciar y cada 6 h más botón **Buscar actualizaciones de scripts** en el panel del Núcleo sin reinstalar el APK; botón **Enviar diagnóstico** (en el panel y en Diagnóstico) que envía solo datos técnicos sanitizados y firmados con HMAC-SHA256, más envío automático opcional al detectar errores (desactivado por defecto, máx. 1 cada 10 min); en iPhone, **Copiar diagnóstico** y actualización automática mediante `@updateURL` / `@downloadURL`.
 - **1.4.6:** corrige la pantalla negra en los perfiles (Favoritos ya no altera `position` en `app-profile-panel` y pasa la acción ☆ Favorito al menú «⋯» de la cabecera), mejora el cierre seguro de modales de Plus, hace que **Modo diagnóstico** desactive por completo todos los scripts, estilos y bloqueos nativos (dejando solo el panel), mantiene **Editor de scripts** y **Diagnóstico** siempre visibles en el panel del Núcleo, y aplica al instante el encendido/apagado de scripts desde el gestor.
 - **1.4.2:** las fotos de la ficha de perfil ya no se ponen negras. La hidratación de avatares no reemplaza las imágenes ocultas que Sniffies usa para pintar el fondo de la ficha, incluido el sprite de las fotos difuminadas.
 
@@ -62,7 +63,7 @@ Este proyecto se distribuye bajo **GNU GPL v3.0** ([LICENSE](LICENSE)). Se eligi
 
 ## English
 
-Unofficial Android client that loads Sniffies in a WebView and injects modular userscripts. Version **1.4.6** (versionCode 17). Open the main panel by tapping the **Sniffies logo** (★ badge). Controls live in that panel or in the bottom bar; no floating buttons cover the content.
+Unofficial Android client that loads Sniffies in a WebView and injects modular userscripts. Version **1.4.7** (versionCode 18). Open the main panel by tapping the **Sniffies logo** (★ badge). Controls live in that panel or in the bottom bar; no floating buttons cover the content.
 
 **Language:** the interface added by the app (logo panel, Nearby, Quick inbox, Favorites, Locations, filters, photos, Tweaks, and the Android script editor) is available in Spanish and English. By default it follows the device or browser language: English if it starts with `en`, otherwise Spanish. To change it, open the panel by tapping the Sniffies logo and use the **Language** selector (Automatic, Spanish, or English). The choice is saved and applied immediately, including in the native Android menus. It does not change Sniffies’ own site text.
 
@@ -71,6 +72,7 @@ Unofficial Android client that loads Sniffies in a WebView and injects modular u
 > ⚠️ **Risk of account suspension:** changing your account location through the API may violate Sniffies' terms and result in **account suspension**. This feature is **off by default**. You must explicitly enable it in **Ubicaciones**, confirm every change, and wait at least **60 seconds** between changes. **Volver a mi ubicación real** restores your real location.
 
 ### Features
+- **1.4.7:** signed over-the-air (OTA) script updates (ECDSA P-256 + per-script SHA-256 verification) on launch and every 6 h plus a manual **Check for script updates** button in the Core panel without reinstalling the APK; **Send diagnostics** button (in the panel and Diagnostics screen) sending technical-only sanitized data signed with HMAC-SHA256, plus opt-in auto-send on script errors (off by default, max 1 per 10 min); on iPhone, **Copy diagnostics** and automatic updates via `@updateURL` / `@downloadURL`.
 - **1.4.6:** fixes black profile screens (Favorites no longer mutates `position` on `app-profile-panel` and moves ☆ Favorite into the header «⋯» menu), improves safe Plus modal closing, turns **Diagnostic mode** into a full kill switch for all scripts, styles, and native blocking (keeping only the panel), keeps **Script editor** and **Diagnostics** always visible in the Core panel, and applies script enable/disable toggles immediately.
 - **1.4.2:** profile-sheet photos no longer turn black. Avatar hydration no longer rewrites the hidden loader images Sniffies uses to paint the profile background, including the sprite used for blurred photos.
 

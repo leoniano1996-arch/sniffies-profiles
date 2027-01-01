@@ -4,6 +4,13 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+val diagSecretFile = rootProject.file("local-secrets/diag-webhook.key")
+val diagWebhookSecret: String = if (diagSecretFile.exists()) {
+    diagSecretFile.readText().trim().replace("\\", "\\\\").replace("\"", "\\\"")
+} else {
+    ""
+}
+
 android {
     namespace = "com.sniffies.profiles"
     compileSdk = 35
@@ -12,8 +19,9 @@ android {
         applicationId = "com.sniffies.profiles"
         minSdk = 26
         targetSdk = 35
-        versionCode = 17
-        versionName = "1.4.6"
+        versionCode = 18
+        versionName = "1.4.7"
+        buildConfigField("String", "DIAG_WEBHOOK_SECRET", "\"${diagWebhookSecret}\"")
     }
 
     buildFeatures {

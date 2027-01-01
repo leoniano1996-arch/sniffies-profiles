@@ -2,13 +2,13 @@
 // @name         Núcleo
 // @summary      Base común: API SNF, almacenamiento, puente, detección de filas y del mapa, panel desde el logo.
 // @description  Carga primero. Crea window.SNF para los demás scripts: almacenamiento (SNF.storage), ajustes compartidos, detección de filas de chat (SNF.onRow), captura del mapa (SNF.onMap), secciones del panel (SNF.addPanelItem / SNF.addPanelSection), pila de hojas para el botón Atrás, reubicación de botones flotantes al panel del logo y snfDiag(). El panel se abre solo desde el logo de Sniffies. Necesita document-start para enganchar el mapa antes de que se cree. Clave: snf.settings.v1.
-// @version      1.4.6
+// @version      1.4.7
 // ==/UserScript==
 (function () {
   'use strict';
   if (window.SNF && window.SNF.version) return;
 
-  var VERSION = '1.4.6';
+  var VERSION = '1.4.7';
   var HOST = location.hostname;
   var LOCAL = HOST === 'localhost' || HOST === '127.0.0.1';
   var REMOTE = /(^|\.)sniffies\.com$/.test(HOST);
@@ -23,7 +23,13 @@
       return _err.apply(console, arguments);
     };
     window.addEventListener('error', function (ev) {
-      try { window.__snfConsole.push(String(ev.message || ev.error || 'error')); } catch (e) {}
+      try {
+        var msg = String(ev.message || ev.error || 'error');
+        window.__snfConsole.push(msg);
+        if (window.SnfBridge && typeof window.SnfBridge.reportScriptError === 'function') {
+          window.SnfBridge.reportScriptError('window', msg);
+        }
+      } catch (e) {}
     });
   } catch (e) {}
   try { if (document.documentElement) document.documentElement.dataset.snfReady = VERSION; } catch (e) {}
@@ -1540,16 +1546,148 @@
     }
   }
 
+  function sanitizePathForDiag(p) {
+    return String(p || '/').split('?')[0].split('#')[0].split('/').map(function (seg) {
+      if (!seg) return seg;
+      if (/^[0-9]+$/.test(seg) || /^[0-9a-fA-F]{24}$/.test(seg) || /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(seg) || (seg.length >= 20 && /^[A-Za-z0-9_-]+$/.test(seg))) return ':id';
+      return seg;
+    }).join('/') || '/';
+  }
+
+  function buildIosSanitizedDiag() {
+    var d = {};
+    try { d = window.snfDiag ? window.snfDiag() : {}; } catch (e) {}
+    return JSON.stringify({
+      schema: 1,
+      platform: 'ios',
+      timestamp: new Date().toISOString(),
+      version: VERSION,
+      routePath: sanitizePathForDiag(location.pathname),
+      screen: { width: window.innerWidth, height: window.innerHeight, dpr: window.devicePixelRatio || 1, scalePercent: settings.scale || 85 },
+      apiHost: d.apiHost ? String(d.apiHost).replace(/^https?:\/\//, '').split('/')[0] : '',
+      diag: d,
+      errors: window.__snfScriptErrors || {},
+      console: (window.__snfConsole || []).slice(-50).map(function (x) { return String(x).replace(/\?[^\s#]*/g, '').slice(0, 240); })
+    }, null, 2);
+  }
+
   function mountRestoreScripts() {
-    if (window.__SNF_IOS_BUNDLE__) return;
     if (!document.getElementById('snf-panel')) return;
     var section = document.getElementById('snf-diagnostic-toggle');
     section = section ? section.parentNode : null;
     if (!section) return;
+    var en = SNF.lang && SNF.lang() === 'en';
+
+    if (window.__SNF_IOS_BUNDLE__) {
+      if (!document.getElementById('snf-ios-copy-diag')) {
+        var verBadge = document.createElement('div');
+        verBadge.id = 'snf-ota-version-badge';
+        verBadge.className = 'snf-empty';
+        verBadge.textContent = (en ? 'Scripts version: ' : 'Versión de scripts: ') + VERSION;
+        section.appendChild(verBadge);
+
+        var cbtn = document.createElement('button');
+        cbtn.type = 'button';
+        cbtn.id = 'snf-ios-copy-diag';
+        cbtn.className = 'snf-panel-item';
+        cbtn.style.cssText = 'display:block;width:100%;min-height:44px;margin-top:6px;text-align:left;border:1px solid rgba(75,132,230,.45);border-radius:10px;background:rgba(75,132,230,.14);color:#eef5ff;font:600 14px Roboto,sans-serif;padding:8px 12px;cursor:pointer';
+        cbtn.textContent = en ? 'Copy diagnostics' : 'Copiar diagnóstico';
+        cbtn.onclick = function () {
+          var payload = buildIosSanitizedDiag();
+          var done = function () {
+            var msg = (SNF.lang && SNF.lang() === 'en') ? 'Diagnostics copied' : 'Diagnóstico copiado';
+            try { SNF.toast ? SNF.toast(msg) : alert(msg); } catch (e) {}
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(payload).then(done, function () {
+              try { var ta = document.createElement('textarea'); ta.value = payload; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); done(); } catch (e) {}
+            });
+          } else {
+            try { var ta = document.createElement('textarea'); ta.value = payload; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); done(); } catch (e) {}
+          }
+        };
+        section.appendChild(cbtn);
+
+        var iosNote = document.createElement('div');
+        iosNote.className = 'snf-empty';
+        iosNote.textContent = en
+          ? 'Copies technical data only (versions, errors, selectors, screen). Never cookies, accounts, messages, profiles, or location.'
+          : 'Solo copia datos técnicos (versiones, errores, selectores y pantalla). Nunca cookies, cuentas, mensajes, perfiles ni ubicación.';
+        section.appendChild(iosNote);
+      }
+      return;
+    }
+
     mountCoreAppActions(section);
-    if (document.getElementById('snf-restore-scripts')) return;
     var B = SNF.bridge;
-    if (!B || typeof B.restoreBundledScripts !== 'function') return;
+    if (!B) return;
+
+    if (!document.getElementById('snf-ota-version-badge')) {
+      var otaVer = VERSION;
+      try { if (typeof B.otaVersion === 'function') otaVer = String(B.otaVersion() || VERSION); } catch (e) {}
+      var badge = document.createElement('div');
+      badge.id = 'snf-ota-version-badge';
+      badge.className = 'snf-empty';
+      badge.textContent = (en ? 'OTA scripts: ' : 'Scripts OTA: ') + otaVer;
+      section.appendChild(badge);
+    }
+
+    if (!document.getElementById('snf-ota-check-btn') && typeof B.checkOtaUpdates === 'function') {
+      var otaBtn = document.createElement('button');
+      otaBtn.type = 'button';
+      otaBtn.id = 'snf-ota-check-btn';
+      otaBtn.className = 'snf-panel-item';
+      otaBtn.style.cssText = 'display:block;width:100%;min-height:44px;margin-top:6px;text-align:left;border:1px solid rgba(75,132,230,.45);border-radius:10px;background:rgba(75,132,230,.14);color:#eef5ff;font:600 14px Roboto,sans-serif;padding:8px 12px;cursor:pointer';
+      otaBtn.textContent = en ? 'Check for script updates' : 'Buscar actualizaciones de scripts';
+      otaBtn.onclick = function () {
+        try { B.checkOtaUpdates(); } catch (e) {}
+      };
+      section.appendChild(otaBtn);
+    }
+
+    if (!document.getElementById('snf-send-diag-btn') && typeof B.sendDiagnostics === 'function') {
+      var sendBtn = document.createElement('button');
+      sendBtn.type = 'button';
+      sendBtn.id = 'snf-send-diag-btn';
+      sendBtn.className = 'snf-panel-item';
+      sendBtn.style.cssText = 'display:block;width:100%;min-height:44px;margin-top:6px;text-align:left;border:1px solid rgba(75,132,230,.45);border-radius:10px;background:rgba(75,132,230,.14);color:#eef5ff;font:600 14px Roboto,sans-serif;padding:8px 12px;cursor:pointer';
+      sendBtn.textContent = en ? 'Send diagnostics' : 'Enviar diagnóstico';
+      sendBtn.onclick = function () {
+        try { B.sendDiagnostics('manual'); } catch (e) {}
+      };
+      section.appendChild(sendBtn);
+
+      var privacyNote = document.createElement('div');
+      privacyNote.id = 'snf-send-diag-note';
+      privacyNote.className = 'snf-empty';
+      privacyNote.textContent = en
+        ? 'Sends technical data only (versions, errors, selectors, screen). Never cookies, accounts, messages, profiles, or location.'
+        : 'Solo envía datos técnicos (versiones, errores, selectores y pantalla). Nunca cookies, cuentas, mensajes, perfiles ni ubicación.';
+      section.appendChild(privacyNote);
+    }
+
+    if (!document.getElementById('snf-auto-diag-toggle') && typeof B.isAutoDiag === 'function' && typeof B.setAutoDiag === 'function') {
+      var autoOn = false;
+      try { autoOn = !!B.isAutoDiag(); } catch (e) {}
+      var atgl = document.createElement('label');
+      atgl.id = 'snf-auto-diag-toggle';
+      atgl.className = 'snf-panel-item';
+      atgl.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;margin-top:6px;padding:6px 4px;color:#d4d9e4;font:13px Roboto,sans-serif;cursor:pointer';
+      var span = document.createElement('span');
+      span.textContent = en ? 'Auto-send diagnostics on errors' : 'Enviar diagnóstico automático al detectar errores';
+      var acb = document.createElement('input');
+      acb.type = 'checkbox';
+      acb.checked = autoOn;
+      acb.onchange = function () {
+        try { B.setAutoDiag(!!acb.checked); } catch (e) {}
+      };
+      atgl.appendChild(span);
+      atgl.appendChild(acb);
+      section.appendChild(atgl);
+    }
+
+    if (document.getElementById('snf-restore-scripts')) return;
+    if (typeof B.restoreBundledScripts !== 'function') return;
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.id = 'snf-restore-scripts';
@@ -1557,7 +1695,6 @@
     btn.style.cssText = 'display:block;width:100%;min-height:44px;margin-top:6px;text-align:left;border:1px solid rgba(230,201,138,.35);border-radius:10px;background:transparent;color:#e6c98a;font:14px Roboto,sans-serif;padding:8px 12px;cursor:pointer';
     var pending = [];
     try { pending = JSON.parse(B.bundledUpdates ? B.bundledUpdates() : '[]') || []; } catch (e) {}
-    var en = SNF.lang && SNF.lang() === 'en';
     btn.textContent = (en ? 'Restore original scripts' : 'Restaurar scripts originales') + (pending.length ? (en ? ' · Update available' : ' · Actualización disponible') : '');
     btn.onclick = function () {
       var english = SNF.lang && SNF.lang() === 'en';

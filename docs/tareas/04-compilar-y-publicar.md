@@ -217,3 +217,22 @@ curl -fsSL https://raw.githubusercontent.com/leoniano1996-arch/sniffies-profiles
 | La URL raw muestra la versión anterior | Espera unos minutos por la caché y vuelve a consultar. También puedes consultar el archivo en el commit concreto. |
 | Se publicó un secreto por error | Avisa de inmediato al propietario. Considera el secreto expuesto; borrar el archivo no lo elimina del historial. No intentes reescribir el historial sin su autorización. |
 | Una versión publicada tiene un fallo grave | Prepara una reversión del código y publícala con un `versionCode` **mayor**. Android no permite instalar normalmente una versión con un código menor. |
+
+
+---
+
+## Publicar solo cambios de scripts por OTA (sin compilar nuevo APK)
+
+A partir de **1.4.7** (versionCode 18), la app de Android descarga y aplica automáticamente actualizaciones firmadas de los scripts incluidos desde `ota/manifest.json` (al iniciar, cada 6 horas, o con el botón **Buscar actualizaciones de scripts** en el panel). Así, un arreglo en `android/app/src/main/assets/scripts/*.js` no requiere compilar ni reinstalar el APK.
+
+1. Edita los scripts necesarios en `android/app/src/main/assets/scripts/` y verifica su sintaxis con `node --check`.
+2. Regenera y firma la carpeta `ota/` (usa la clave privada ECDSA P-256 local en `/workspace/sniffies-work/keystore/ota-signing-key`, que **nunca** se sube al repositorio):
+```bash
+cd "$SNF_ROOT"
+node scripts/publish-ota.mjs
+# o con versión explícita:
+node scripts/publish-ota.mjs --version 1.4.7.2
+```
+   El script copia los scripts incluidos en `ota/scripts/`, calcula el SHA-256 de cada uno, genera `ota/manifest.json`, lo firma en `ota/manifest.sig` y verifica automáticamente firma y hashes con la clave pública embebida en el APK.
+3. Si el cambio también aplica a iPhone, regenera `ios/Sniffies.user.js` con `node scripts/build-ios-147.mjs ios/Sniffies.user.js` (la extensión Userscripts se actualiza sola desde `@updateURL`).
+4. Sube a `main` en GitHub los archivos modificados en `android/app/src/main/assets/scripts/`, `ota/manifest.json`, `ota/manifest.sig`, `ota/scripts/*.js` y (si aplica) `ios/Sniffies.user.js`. Nunca subas `ota-signing-key` ni `android/local-secrets/`.

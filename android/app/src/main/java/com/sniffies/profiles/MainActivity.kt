@@ -86,6 +86,7 @@ class MainActivity : AppCompatActivity() {
         LiveSessions.sessions = { sessions.all() }
         askLocation()
         loadProfiles()
+        OtaUpdater.checkIfDue(this)
 
         binding.spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {

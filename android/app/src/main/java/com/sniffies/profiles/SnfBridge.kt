@@ -115,6 +115,33 @@ class SnfBridge(
     }
 
     @JavascriptInterface
+    fun otaVersion(): String = OtaUpdater.currentSetVersion(context)
+
+    @JavascriptInterface
+    fun checkOtaUpdates() {
+        OtaUpdater.checkManual(context)
+    }
+
+    @JavascriptInterface
+    fun sendDiagnostics(trigger: String) {
+        val t = if (trigger.isBlank()) "manual" else trigger
+        DiagSender.sendFromActiveWebView(context, t, showToast = true)
+    }
+
+    @JavascriptInterface
+    fun isAutoDiag(): Boolean = ScriptStore.autoDiag(context)
+
+    @JavascriptInterface
+    fun setAutoDiag(on: Boolean) {
+        ScriptStore.setAutoDiag(context, on)
+    }
+
+    @JavascriptInterface
+    fun reportScriptError(scriptId: String, message: String) {
+        DiagSender.maybeSendAuto(context, scriptId, message)
+    }
+
+    @JavascriptInterface
     fun geocode(query: String): String {
         return try {
             val q = java.net.URLEncoder.encode(query, "UTF-8")

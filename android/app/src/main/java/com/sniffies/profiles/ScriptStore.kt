@@ -643,11 +643,47 @@ object ScriptStore {
         prefs(context).edit().putInt("bundledVersionCode145", current).apply()
     }
 
-    /** Bundled scripts the user edited whose saved copy differs from the current bundled copy. */
+    /**
+     * 1.4.7: Applies verified OTA script updates to bundled scripts the user has not edited.
+     * Preserves enabled states. Edited bundled scripts are left untouched and marked pending.
+     */
+    @Synchronized
+    fun applyOta(context: Context, verified: List<OtaUpdater.VerifiedScript>): Int {
+        load(context)
+        val shipped = shippedHashes(context)
+        val byId = stored.associateBy { it.id }
+        val pendingEdited = HashSet<String>(prefs(context).getStringSet("otaPending", emptySet()) ?: emptySet())
+        var updated = 0
+        verified.forEach { v ->
+            val s = byId[v.id] ?: return@forEach
+            if (!s.bundled) return@forEach
+            val bundled = bundledCodeFor(context, s.id)
+            val untouched = !s.edited || s.code == bundled || shipped[s.id]?.contains(hash(s.code)) == true
+            if (!untouched) {
+                if (s.code != v.code) pendingEdited.add(s.id)
+                return@forEach
+            }
+            if (s.code != v.code) {
+                val meta = parseHeader(v.code)
+                s.code = v.code
+                s.version = meta.version ?: v.version
+                s.summary = meta.summary ?: s.summary
+                s.description = meta.description ?: s.description
+                s.edited = false
+                pendingEdited.remove(s.id)
+                updated++
+            }
+        }
+        prefs(context).edit().putStringSet("otaPending", pendingEdited).apply()
+        if (updated > 0) persist(context)
+        return updated
+    }
+
+    /** Bundled scripts the user edited whose saved copy differs from the current bundled or OTA copy. */
     @Synchronized
     fun updatesAvailable(context: Context): Set<String> {
         load(context)
-        val out = HashSet<String>()
+        val out = HashSet<String>(prefs(context).getStringSet("otaPending", emptySet()) ?: emptySet())
         stored.filter { it.bundled && it.edited }.forEach { s ->
             val bundled = bundledCodeFor(context, s.id)
             if (bundled != null && bundled != s.code) out.add(s.id)
@@ -765,6 +801,7 @@ object ScriptStore {
             "  } catch (e) {\n" +
             "    window.__snfScriptErrors[id] = String(e && e.message || e);\n" +
             "    try { console.error('[SnfProfiles] ' + " + name + ", e); } catch (_) {}\n" +
+            "    try { if (window.SnfBridge && SnfBridge.reportScriptError) SnfBridge.reportScriptError(id, String(e && e.message || e)); } catch (_) {}\n" +
             "  }\n" +
             "}\n" +
             "if (runAt === 'start') execute();\n" +
@@ -790,6 +827,14 @@ object ScriptStore {
     @Synchronized
     fun setDiagnosticMode(context: Context, on: Boolean) {
         prefs(context).edit().putBoolean("diagnosticMode", on).apply()
+    }
+
+    @Synchronized
+    fun autoDiag(context: Context): Boolean = prefs(context).getBoolean("autoDiag", false)
+
+    @Synchronized
+    fun setAutoDiag(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean("autoDiag", on).apply()
     }
 
     private fun active(context: Context): List<UserScript> {

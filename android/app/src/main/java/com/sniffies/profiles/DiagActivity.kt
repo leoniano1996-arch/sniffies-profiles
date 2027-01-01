@@ -38,6 +38,21 @@ class DiagActivity : AppCompatActivity() {
             setTextIsSelectable(true)
         }
         root.addView(ScrollView(this).apply { addView(diagText) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        val note = TextView(this).apply {
+            text = UiLang.t(
+                this@DiagActivity,
+                "Al enviar, solo se mandan datos técnicos (versiones, errores, selectores y pantalla). Nunca cookies, cuentas, mensajes, perfiles ni ubicación.",
+                "Sending shares technical data only (versions, errors, selectors, screen). Never cookies, accounts, messages, profiles, or location."
+            )
+            setTextColor(Color.parseColor("#9db2ce"))
+            textSize = 11f
+            setPadding(24, 8, 24, 8)
+        }
+        root.addView(note)
+        val btnRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(16, 4, 16, 12)
+        }
         val copy = Button(this).apply {
             this.text = UiLang.t(this@DiagActivity, "Copiar todo", "Copy all")
             setOnClickListener {
@@ -46,7 +61,18 @@ class DiagActivity : AppCompatActivity() {
                 Toast.makeText(this@DiagActivity, UiLang.t(this@DiagActivity, "Diagnóstico copiado", "Diagnostics copied"), Toast.LENGTH_SHORT).show()
             }
         }
-        root.addView(copy)
+        val send = Button(this).apply {
+            this.text = UiLang.t(this@DiagActivity, "Enviar diagnóstico", "Send diagnostics")
+            setOnClickListener {
+                isEnabled = false
+                DiagSender.sendFromActiveWebView(this@DiagActivity, "diag-activity", showToast = true) {
+                    isEnabled = true
+                }
+            }
+        }
+        btnRow.addView(copy, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        btnRow.addView(send, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        root.addView(btnRow)
         renderBase()
         val web = LiveSessions.currentWeb()
         if (web == null) {
@@ -64,7 +90,9 @@ class DiagActivity : AppCompatActivity() {
     private fun renderBase() {
         val pkg = runCatching { WebViewCompat.getCurrentWebViewPackage(this) }.getOrNull()
         val sb = StringBuilder()
-        sb.append("Sniffies Profiles " + BuildConfig.VERSION_NAME + "\n")
+        sb.append("Sniffies Profiles " + BuildConfig.VERSION_NAME + " (code " + BuildConfig.VERSION_CODE + ")\n")
+        sb.append(UiLang.t(this@DiagActivity, "Scripts OTA: ", "OTA scripts: ")).append(OtaUpdater.currentSetVersion(this)).append('\n')
+        sb.append(UiLang.t(this@DiagActivity, "Envío automático de errores: ", "Auto-send errors: ")).append(ScriptStore.autoDiag(this)).append('\n')
         sb.append("WebView: ").append(pkg?.packageName ?: "?").append(" ").append(pkg?.versionName ?: "?").append('\n')
         sb.append("MULTI_PROFILE: ").append(WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)).append('\n')
         sb.append("DOCUMENT_START_SCRIPT: ").append(WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)).append('\n')
