@@ -1,0 +1,184 @@
+{
+  "schema": 1,
+  "scriptSetVersion": "1.4.7.1",
+  "generatedAt": "2027-01-01T07:33:51.179Z",
+  "minAppVersionCode": 18,
+  "scripts": [
+    {
+      "id": "core",
+      "file": "00-core.js",
+      "version": "1.4.7",
+      "sha256": "7f964ba4c8d16771eb37fb58a7168454216daa8a6b6ce022f6c673155758a0d5",
+      "url": "https://raw.githubusercontent.com/leoniano1996-arch/sniffies-profiles/main/ota/scripts/00-core.js",
+      "minAppVersionCode": 18
+    },
+    {
+      "id": "api",
+      "file": "05-api.js",
+      "version": "1.4.6",
+      "sha256": "d6480682f20f4f2cbd33fecbe93757beee1f232598a215d9a15f44f69b71d53f",
+      "url": "https://raw.githubusercontent.com/leoniano1996-arch/sniffies-profiles/main/ota/scripts/05-api.js",
+      "minAppVersionCode": 18
+    },
+    {
+      "id": "accounts",
+      "file": "06-accounts.js",
+      "version": "1.4.6",
+      "sha256": "7e2956d52edb3ce2bec92bb4ccde7e5751918da4716ddb921d642ea266ae1666",
+      "url": "https://raw.githubusercontent.com/leoniano1996-arch/sniffies-profiles/main/ota/scripts/06-accounts.js",
+      "minAppVersionCode": 18
+    },
+    {
+      "id": "pins",
+      "file": "10-pins.js",
+      "version": "1.4.6",
+      "sha256": "805b3eec58bd0e5b16cfa8210a7ed50e7edd0f27415b8959fd471ab0e69e7895",
+      "url": "https://raw.githubusercontent.com/leoniano1996-arch/sniffies-profiles/main/ota/scripts/10-pins.js",
+      "minAppVersionCode": 18
+    },
+    {
+      "id": "ads",
+      "file": "20-ads.js",
+      "version": "1.4.6",
+      "sha256": "bba17c6307df806bba3a30c386a922f824dc3a3ff629c91b54ea50b27137170f",
+      "url": "https://raw.githubusercontent.com/leoniano1996-arch/sniffies-profiles/main/ota/scripts/20-ads.js",
+      "minAppVersionCode": 18
+    },
+    {
+      "id": "plus",
+      "file": "30-plus.js",
+      "version": "1.4.6",
+      "sha256": "bf8883d3f05fc3799406047483c9883c0d6a55b78f59ade79bac71e8b2f7eba0",
+      "url": "https://raw.githubusercontent.com/leoniano1996-arch/sniffies-profiles/main/ota/scripts/30-plus.js",
+      "minAppVersionCode": 18
+    },
+    {
+      "id": "zoom",
+      "file": "40-zoom.js",
+      "version": "1.4.6",
+      "sha256": "ddfc33aaaf39388df1f8a086458af32a24ec38338d17624519bdcf8542339174",
+      "url": "https://raw.githubusercontent.com/leoniano1996-arch/sniffies-profiles/main/ota/scripts/40-zoom.js",
+      "minAppVersionCode": 18
+    },
+    {
+      "id": "chatted",
+      "file": "50-chatted.js",
+      "version": "1.4.6",
+      "sha256": "8b87c1441ef37420f77f8ac7b3f2185795e9d7fe8145eccf40202a9a0ad67433",
+      "url": "https://raw.githubusercontent.com/leoniano1996-arch/sniffies-profiles/main/ota/scripts/50-chatted.js",
+      "minAppVersionCode": 18
+    },
+    {
+      "id": "filter",
+      "file": "60-filter.js",
+      "version": "1.4.6",
+      "sha256": "835bea389353f0587e9e3d19915d66eb7056a5d5c07861f0025e250351c0959e",
+      "url": "https://raw.githubusercontent.com/leoniano1996-arch/sniffies-profiles/main/ota/scripts/60-filter.js",
+      "minAppVersionCode": 18
+    },
+    {
+      "id": "blacklist",
+      "file": "70-blacklist.js",
+      "version": "1.4.6",
+      "sha256": "14ba2541c71cb01d5d306d6d1982b6c317abc1edace4381cffb577b9bc15bf7b",
+      "url": "https://raw.githubusercontent.com/leoniano1996-arch/sniffies-profiles/main/ota/scripts/70-blacklist.js",
+      "minAppVersionCode": 18
+    },
+    {
+      "id": "compact",
+      "file": "80-compact.js",
+      "version": "1.4.6",
+      "sha256": "736f091299bd70c8031332a2a656d4bb63abe0ab7b38664b78aa229c6f9c3af6",
+      "url": "https://raw.githubusercontent.com/leoniano1996-arch/sniffies-profiles/main/ota/scripts/80-compact.js",
+      "minAppVersionCode": 18
+    },
+    {
+      "id": "filterbar",
+      "file": "85-filterbar.js",
+      "version": "1.4.6",
+      "sha256": "011c326b3cc3834ebe538e016cccd25e08fbb4e9e664ef20323403bda681dd82",
+      "url": "https://raw.githubusercontent.com/leoniano1996-arch/sniffies-profiles/main/ota/scripts/85-filterbar.js",
+      "minAppVersionCode": 18
+    },
+    {
+      "id": "favorites",
+      "file": "90-favorites.js",
+      "version": "1.4.6",
+      "sha256": "395ac52dddf0e45f191ea7585988706768a316a2deb0039282685347af017c1d",
+      "url": "https://raw.githubusercontent.com/leoniano1996-arch/sniffies-profiles/main/ota/scripts/90-favorites.js",
+      "minAppVersionCode": 18
+    },
+    {
+      "id": "nearby",
+      "file": "91-nearby.js",
+      "version": "1.4.6",
+      "sha256": "01d2ae7d948ce3d227aa5d48713ef1481570646d6e93e52d95eb403f382e1b31",
+      "url": "https://raw.githubusercontent.com/leoniano1996-arch/sniffies-profiles/main/ota/scripts/91-nearby.js",
+      "minAppVersionCode": 18
+    },
+    {
+      "id": "inbox",
+      "file": "92-inbox.js",
+      "version": "1.4.6",
+      "sha256": "e1873fa43dcb0e1e24ba28f25f8bfca7a06fbbe9a8fa3ea2e814bc17576f1698",
+      "url": "https://raw.githubusercontent.com/leoniano1996-arch/sniffies-profiles/main/ota/scripts/92-inbox.js",
+      "minAppVersionCode": 18
+    },
+    {
+      "id": "unified-inbox",
+      "file": "93-unified-inbox.js",
+      "version": "1.4.6",
+      "sha256": "8cc636366a093d90b774fac0f9d9b018ca8adacc5e15413ea1163e517826c86f",
+      "url": "https://raw.githubusercontent.com/leoniano1996-arch/sniffies-profiles/main/ota/scripts/93-unified-inbox.js",
+      "minAppVersionCode": 18
+    },
+    {
+      "id": "api-hub",
+      "file": "94-api-hub.js",
+      "version": "1.4.6",
+      "sha256": "2b1d3292d585e00040505cf9e5db765c26291f6d31213c78a60e39586447b09a",
+      "url": "https://raw.githubusercontent.com/leoniano1996-arch/sniffies-profiles/main/ota/scripts/94-api-hub.js",
+      "minAppVersionCode": 18
+    },
+    {
+      "id": "tools",
+      "file": "95-tools.js",
+      "version": "1.4.6",
+      "sha256": "9a6ce2e378a437af669991a1b276637ad13dbae1936a53056814d819bbe2f366",
+      "url": "https://raw.githubusercontent.com/leoniano1996-arch/sniffies-profiles/main/ota/scripts/95-tools.js",
+      "minAppVersionCode": 18
+    },
+    {
+      "id": "archive",
+      "file": "96-archive.js",
+      "version": "1.4.6",
+      "sha256": "d237332cbc61f0a76e7345f8912e0a624275557ff5d819c8741cb8d9fe358c16",
+      "url": "https://raw.githubusercontent.com/leoniano1996-arch/sniffies-profiles/main/ota/scripts/96-archive.js",
+      "minAppVersionCode": 18
+    },
+    {
+      "id": "history",
+      "file": "97-history.js",
+      "version": "1.4.6",
+      "sha256": "56eaf65efeeb45bce2bc1c84169241fd08849fdbfd0d24eb0331d3514ec3014c",
+      "url": "https://raw.githubusercontent.com/leoniano1996-arch/sniffies-profiles/main/ota/scripts/97-history.js",
+      "minAppVersionCode": 18
+    },
+    {
+      "id": "locations",
+      "file": "98-locations.js",
+      "version": "1.4.6",
+      "sha256": "b7d9b06a36486a2145594b3dd3405af26c710ee83e00098cd9d49bc2e6332b9d",
+      "url": "https://raw.githubusercontent.com/leoniano1996-arch/sniffies-profiles/main/ota/scripts/98-locations.js",
+      "minAppVersionCode": 18
+    },
+    {
+      "id": "photo",
+      "file": "99-photo-visibility.js",
+      "version": "1.4.6",
+      "sha256": "f83f35302efd28a9755e9c90dd50fa46c6acf124ca422f51d9d005d30317fbe2",
+      "url": "https://raw.githubusercontent.com/leoniano1996-arch/sniffies-profiles/main/ota/scripts/99-photo-visibility.js",
+      "minAppVersionCode": 18
+    }
+  ]
+}
