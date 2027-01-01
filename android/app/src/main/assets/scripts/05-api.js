@@ -2,7 +2,7 @@
 // @name         API compartida
 // @summary      Cliente interno seguro para los endpoints de Sniffies dentro del WebView con sesión iniciada.
 // @description  Aprende el host API del tráfico del propio sitio (lista blanca estricta de hosts y endpoints), observa fetch y XMLHttpRequest una sola vez sin leer ni exportar cookies, gestiona timeout, deduplicación, concurrencia máxima de 2, 401/205 y backoff en 403/429. Normaliza respuestas planas y anidadas y comparte el directorio de perfiles con Fijados, Favoritos, Chateados y Archivo. Depende de Núcleo.
-// @version      1.3.8
+// @version      1.4.0
 // ==/UserScript==
 (function () {
   'use strict';
@@ -50,6 +50,10 @@
   var cache = { session: SNF.session, auth: null, inbox: null, inboxAt: 0, nearby: null, nearbyAt: 0, nearbyKey: '', profiles: {}, threads: {} };
 
   function clearCaches() {
+    photoGeneration++;
+    photoInfo = {};
+    blockedPhotos = {};
+    fullPhotoPromises = {};
     myId = '';
     cache.auth = null;
     cache.inbox = null;
@@ -101,6 +105,7 @@
 
   function emitObserved(path, url, data, status) {
     if (!data || typeof data !== 'object') return;
+    if (isSafeMode()) return;
     if (path === '/api/authenticate/current') {
       if (status === 205) { clearCaches(); return; }
       ingestAuth(data);
@@ -185,41 +190,590 @@
     return undefined;
   }
 
+  var photoInfo = {};
+  var blockedPhotos = {};
+  var fullPhotoPromises = {};
+
+  function photoKey(userId, value) {
+    if (!value || typeof value !== 'string') return '';
+    var v = value.split('#')[0];
+    if (/^data:/i.test(v)) return v;
+    try {
+      if (/^https?:/i.test(v)) v = new URL(v).pathname;
+      else v = '/' + v.replace(/^\/+/, '');
+      v = decodeURIComponent(v);
+    } catch (e) {}
+    v = v.replace(/^\/+/, '');
+    if (userId && v.indexOf(userId + '/') === 0) v = v.slice(userId.length + 1);
+    return v.replace(/-(thumb|card)(\.[a-z0-9]+)(?=$|\?)/i, '$2');
+  }
+
+  function imageValue(im) {
+    if (typeof im === 'string') return im;
+    if (!im || typeof im !== 'object') return '';
+    var keys = ['path', 'url', 'src', 'full', 'thumb', 'thumbnail', 'thumbnailUrl', 'thumbUrl'];
+    for (var i = 0; i < keys.length; i++) if (typeof im[keys[i]] === 'string' && im[keys[i]]) return im[keys[i]];
+    return '';
+  }
+
   function photoUrlFromPath(userId, path) {
     if (!path || typeof path !== 'string') return '';
-    if (/^(https?:\/\/|data:image\/)/i.test(path)) return path;
+    path = path.replace(/#snf-nsfw$/, '');
+    if (/^https?:\/\//i.test(path)) {
+      if (/^https:\/\//i.test(path)) return path;
+      try { if (LOCAL && new URL(path).origin === location.origin) return path; } catch (e) {}
+      return '';
+    }
+    if (/^data:image\//i.test(path)) return path;
+    if (path.charAt(0) === '/' && path.charAt(1) === '/') return '';
+    if (/^[a-z][a-z0-9+.-]*:/i.test(path)) return '';
     var clean = path.replace(/^\/+/, '');
+    if (userId && clean.indexOf(userId + '/') === 0) clean = clean.slice(userId.length + 1);
     var idx = clean.lastIndexOf('-thumb.');
     var full = idx >= 0 ? (clean.slice(0, idx) + '.' + clean.slice(idx + 7)) : clean;
-    return userId ? ('https://profile.sniffiesassets.com/' + encodeURIComponent(userId) + '/' + encodeURIComponent(full)) : '';
+    return userId ? ('https://profile.sniffiesassets.com/' + encodeURIComponent(userId) + '/' + full.split('/').map(encodeURIComponent).join('/')) : '';
+  }
+
+  function thumbnailUrl(userId, full, explicit) {
+    if (typeof explicit === 'string' && explicit) {
+      var u;
+      if (/^(https?:\/\/|data:image\/)/i.test(explicit)) u = photoUrlFromPath(userId, explicit);
+      else {
+        var c = explicit.replace(/^\/+/, '');
+        if (userId && c.indexOf(userId + '/') === 0) c = c.slice(userId.length + 1);
+        if (!/^[a-z][a-z0-9+.-]*:/i.test(c)) {
+          u = userId ? ('https://profile.sniffiesassets.com/' + encodeURIComponent(userId) + '/' + c.split('/').map(encodeURIComponent).join('/')) : '';
+        }
+      }
+      if (u) return u;
+    }
+    if (!full || /^data:/i.test(full)) return '';
+    var base = full.replace(/#snf-nsfw$/, '');
+    if (/^https:\/\/[^/]*sniffiesassets\.com\//i.test(base)) {
+      return base.replace(/([^/?#]+?)(?:-thumb)?(\.(?:jpe?g|png|webp|gif|heic))(?=$|\?)/i, '$1-thumb$2');
+    }
+    return '';
+  }
+
+  function markedPhoto(url, nsfw) {
+    if (!url) return '';
+    var base = url.replace(/#snf-nsfw$/, '');
+    return nsfw ? base + '#snf-nsfw' : base;
+  }
+
+  function isNsfwPhoto(url) {
+    return !!url && (/#snf-nsfw$/.test(url) || !!(photoInfo[url] && photoInfo[url].nsfw));
+  }
+
+  function restrictedStatus(v) {
+    return /PENDING|REJECT|VIOLATION|AGE_ASSURANCE|PUBLICATION_REQUIRED|DELETED|REMOVED|BLOCK|FAILED|HIDDEN|PRIVATE|GATED|WITHHELD|FLAGGED|MODERAT/i.test(String(v || ''));
+  }
+
+  function restrictedImage(im) {
+    if (typeof im === 'string') return !im || im === 'EMPTY_PRIMARY';
+    if (!im || typeof im !== 'object') return true;
+    if (im.gated === true || im.isGated === true || im.private === true || im.isPrivate === true ||
+        im.pending === true || im.isPending === true || im.deleted === true || im.isDeleted === true ||
+        im.public === false || im.isPublic === false) return true;
+    if (restrictedStatus(im.status) || restrictedStatus(im.moderationStatus) || restrictedStatus(im.publicationStatus)) return true;
+    var visibility = String(im.visibility || im.access || '').toLowerCase();
+    if (visibility && visibility !== 'public') return true;
+    var cls = String(im.classification || '').toUpperCase();
+    return ['', 'SFW', 'NA', 'NSFW'].indexOf(cls) < 0;
   }
 
   function extractPhotos(userId, flat, prof) {
-    var gated = {};
-    if (prof && Array.isArray(prof.gatedImages)) {
-      prof.gatedImages.forEach(function (g) { if (g && g.path) gated[g.path] = true; });
-    }
-    var out = [];
-    function add(u) { if (u && out.indexOf(u) < 0) out.push(u); }
-    if (prof && Array.isArray(prof.images)) {
-      var usable = prof.images.filter(function (im) {
-        if (!im || !im.path || gated[im.path]) return false;
-        return !im.classification || im.classification === 'SFW' || im.classification === 'NA';
-      });
-      usable.sort(function (a, b) { return (b.isPrimary ? 1 : 0) - (a.isPrimary ? 1 : 0); });
-      usable.forEach(function (im) { add(photoUrlFromPath(userId, im.path)); });
-    }
-    if (flat) {
-      if (typeof flat.photo === 'string' && !gated[flat.photo]) add(photoUrlFromPath(userId, flat.photo));
-      if (Array.isArray(flat.photos)) {
-        flat.photos.forEach(function (ph) {
-          if (typeof ph === 'string') add(photoUrlFromPath(userId, ph));
-          else if (ph && ph.path && !gated[ph.path]) add(photoUrlFromPath(userId, ph.path));
-          else if (ph && ph.url) add(ph.url);
+    var person = flat && flat.data && typeof flat.data === 'object' ? flat.data : null;
+    var levels = [prof, person, flat];
+    var blocked = blockedPhotos[userId] || (blockedPhotos[userId] = {});
+
+    function block(value) {
+      if (Array.isArray(value)) { value.forEach(block); return; }
+      if (!value) return;
+      if (typeof value === 'string') {
+        var k = photoKey(userId, value);
+        if (k) blocked[k] = true;
+        return;
+      }
+      if (typeof value === 'object') {
+        ['path','url','src','full','thumb','thumbnail','thumbnailUrl','thumbUrl'].forEach(function (key) {
+          if (typeof value[key] === 'string') block(value[key]);
         });
       }
     }
-    return out.slice(0, 12);
+
+    var scalar = ['photo','photoUrl','thumbnail','thumb','photoThumb','photoThumbnail','thumbnailUrl','thumbUrl','avatar','avatarUrl','avatarThumbnail'];
+    var arrays = ['images','photos','secondaryPhotos','thumbnails','thumbs'];
+    levels.forEach(function (level) {
+      if (!level || typeof level !== 'object') return;
+      ['gatedImages','gatedPhotos','privateImages','privatePhotos','pendingImages','withheldImages'].forEach(function (k) { block(level[k]); });
+      scalar.concat(arrays).forEach(function (k) {
+        var v = level[k];
+        if (v == null) return;
+        (Array.isArray(v) ? v : [v]).forEach(function (im) {
+          if (im && typeof im === 'object' && restrictedImage(im)) block(im);
+          else if (typeof im === 'string' && im === 'EMPTY_PRIMARY') block(im);
+        });
+      });
+    });
+
+    var candidates = [];
+    function collect(im, priority) {
+      var value = imageValue(im);
+      if (!value || restrictedImage(im)) return;
+      if (blocked[photoKey(userId, value)]) return;
+      var full = photoUrlFromPath(userId, value);
+      if (!full) return;
+      var cls = im && typeof im === 'object' ? String(im.classification || '').toUpperCase() : '';
+      var nsfw = cls === 'NSFW';
+      var explicitThumb = '';
+      if (im && typeof im === 'object') {
+        var t = im.thumb || im.thumbnail || im.thumbnailUrl || im.thumbUrl || '';
+        if (typeof t === 'object' && t) t = imageValue(t);
+        if (typeof t === 'string') explicitThumb = t;
+      }
+      if (im && typeof im === 'object' && !im.path && !im.url && !im.src && !im.full) {
+        full = thumbnailUrl(userId, '', value) || full;
+      }
+      var thumb = thumbnailUrl(userId, full, explicitThumb);
+      if (explicitThumb && blocked[photoKey(userId, explicitThumb)]) thumb = '';
+      candidates.push({
+        full: full, thumb: thumb !== full ? thumb : '', nsfw: nsfw,
+        sfw: cls === 'SFW',
+        primary: !!(im && typeof im === 'object' && im.isPrimary),
+        priority: priority, order: candidates.length
+      });
+    }
+
+    levels.forEach(function (level, li) {
+      if (!level || typeof level !== 'object') return;
+      arrays.forEach(function (k) {
+        if (Array.isArray(level[k])) level[k].forEach(function (im) { collect(im, k === 'images' ? li : 10 + li); });
+      });
+      scalar.forEach(function (k) {
+        if (level[k]) collect(level[k], 20 + li);
+      });
+    });
+
+    candidates.sort(function (a, b) {
+      if (a.nsfw !== b.nsfw) return a.nsfw ? 1 : -1;
+      if (a.primary !== b.primary) return a.primary ? -1 : 1;
+      if (a.sfw !== b.sfw && a.priority === b.priority) return a.sfw ? -1 : 1;
+      if (a.priority !== b.priority) return a.priority - b.priority;
+      return a.order - b.order;
+    });
+
+    // If the same image is also described by an unclassified legacy field, retain its NSFW classification.
+    var nsfwKeys = {};
+    candidates.forEach(function (c) { if (c.nsfw) nsfwKeys[photoKey(userId, c.full)] = true; });
+    candidates.forEach(function (c) {
+      if (nsfwKeys[photoKey(userId, c.full)]) c.nsfw = true;
+    });
+    candidates.sort(function (a, b) { return (a.nsfw ? 1 : 0) - (b.nsfw ? 1 : 0); });
+
+    var out = [];
+    var seen = {};
+    candidates.forEach(function (c) {
+      var k = photoKey(userId, c.full);
+      if (seen[k]) {
+        var prev = seen[k];
+        if (!prev.thumb && c.thumb) {
+          prev.thumb = markedPhoto(c.thumb, prev.nsfw);
+        }
+        return;
+      }
+      if (out.length >= 12) return;
+      var full = markedPhoto(c.full, c.nsfw);
+      var info = { full: full, thumb: markedPhoto(c.thumb, c.nsfw), nsfw: c.nsfw, userId: userId };
+      seen[k] = info;
+      photoInfo[full] = info;
+      if (info.thumb) photoInfo[info.thumb] = info;
+      out.push(full);
+    });
+    return out;
+  }
+
+  function blockedPhoto(userId, url) {
+    var b = blockedPhotos[userId];
+    return !!(b && url && b[photoKey(userId, url)]);
+  }
+
+  function knownPhoto(userId, preferred) {
+    var list = [];
+    var p = directory[userId];
+    var cached = cache.profiles[userId] && cache.profiles[userId].data;
+    [preferred, p && p.avatar, cached && cached.avatar].forEach(function (u) {
+      if (u && typeof u === 'string' && !blockedPhoto(userId, u) && list.indexOf(u) < 0) list.push(u);
+    });
+    var safe = list.filter(function (u) { return !isNsfwPhoto(u); });
+    return safe[0] || list[0] || '';
+  }
+
+  function mergePhotoProfile(previous, full) {
+    var merged = Object.assign({}, previous, full);
+    if (!full || !full.photos || !full.photos.length) {
+      var oldPhotos = previous && Array.isArray(previous.photos) ? previous.photos.filter(function (u) { return !blockedPhoto(merged.id, u); }) : [];
+      var old = previous && previous.avatar && !blockedPhoto(merged.id, previous.avatar) ? previous.avatar : '';
+      if (!oldPhotos.length && old) oldPhotos = [old];
+      merged.photos = oldPhotos;
+      merged.avatar = old || oldPhotos[0] || knownPhoto(merged.id, '') || '';
+    }
+    return merged;
+  }
+
+  function pagePhoto(userId) {
+    if (!userId || !document.documentElement) return '';
+    var id = String(userId);
+    function own(el) {
+      return !!(el.closest && el.closest('[id^="snf-"],.snf-our-pin,.snf-photo-img,[chat-photo-message],chat-photo-message,chat-shared-profile-message'));
+    }
+    function source(el) {
+      if (!el || own(el)) return '';
+      var src = '';
+      if (el.tagName === 'IMG') src = el.currentSrc || el.getAttribute('src') || '';
+      else {
+        var bg = (el.style && el.style.backgroundImage) || '';
+        try { if (!bg || bg === 'none') bg = getComputedStyle(el).backgroundImage || ''; } catch (e) {}
+        var m = String(bg).match(/url\(["']?(.*?)["']?\)/);
+        if (m) src = m[1];
+      }
+      if (!src || /default-avatar|EMPTY_PRIMARY|gated|private/i.test(src)) return '';
+      if (el.closest('[data-gated="true"],[data-private="true"],.private-photo,.gated-photo')) return '';
+      try {
+        var u = new URL(src, location.href);
+        if (u.protocol !== 'https:' && u.protocol !== 'data:' && !(LOCAL && u.origin === location.origin)) return '';
+        src = u.href;
+      } catch (e) { return ''; }
+      if (blockedPhoto(id, src)) return '';
+      var owner = null;
+      try {
+        var parsed = new URL(src, location.href);
+        if (/(^|\.)sniffiesassets\.com$/i.test(parsed.hostname)) owner = decodeURIComponent(parsed.pathname.split('/')[1] || '');
+      } catch (e) {}
+      if (owner && owner !== id && (/^[a-f0-9]{24}$/i.test(owner))) return '';
+      var blurred = false;
+      try {
+        blurred = !!el.closest('.blurred,.blur,[class*="blurred"]');
+        var f = getComputedStyle(el).filter || '';
+        if (f.indexOf('blur') >= 0) blurred = true;
+      } catch (e) {}
+      return blurred || isNsfwPhoto(src) ? markedPhoto(src, true) : (photoInfo[src] ? markedPhoto(src, photoInfo[src].nsfw) : src);
+    }
+    function within(root) {
+      if (!root || own(root)) return '';
+      var nodes = root.querySelectorAll('img,.avatar-img,[style*="background"]');
+      for (var i = 0; i < nodes.length && i < 80; i++) {
+        var s = source(nodes[i]);
+        if (s) return s;
+      }
+      return '';
+    }
+
+    var hosts = document.querySelectorAll('chat-list-vertical-item,[data-user-id],[data-userid],[data-visitor-id]');
+    for (var i = 0; i < hosts.length; i++) {
+      var h = hosts[i];
+      if (h.id === id || h.getAttribute('data-user-id') === id || h.getAttribute('data-userid') === id || h.getAttribute('data-visitor-id') === id) {
+        var found = within(h);
+        if (found) return found;
+      }
+    }
+    var links = document.querySelectorAll('a[href*="/profile/"]');
+    for (var j = 0; j < links.length; j++) {
+      var href = links[j].getAttribute('href') || '';
+      var m = href.match(/\/profile\/([^/?#]+)/);
+      if (m && m[1] === id) {
+        var lf = within(links[j]);
+        if (lf) return lf;
+      }
+    }
+    var images = document.querySelectorAll('img,.avatar-img,[style*="sniffiesassets.com"]');
+    for (var k = 0; k < images.length; k++) {
+      var el = images[k];
+      var hint = (el.getAttribute('src') || '') + ' ' + ((el.style && el.style.backgroundImage) || '') + ' ' + (el.currentSrc || '');
+      if (hint.indexOf('/' + encodeURIComponent(id) + '/') < 0) continue;
+      var sf = source(el);
+      if (sf) return sf;
+    }
+    var route = location.pathname.match(/^\/profile\/([^/?#]+)/);
+    if (route && route[1] === id) {
+      var current = document.querySelector('#profile-photo,#profile-photo-container,.profile-image-container,[data-testid="userProfileImage"]');
+      var cf = within(current);
+      if (!cf && current) cf = source(current);
+      if (cf) return cf;
+    }
+    return '';
+  }
+
+  function fetchFullPhoto(userId, visibleCheck) {
+    var id = String(userId || '');
+    if (!id) return Promise.resolve('');
+    var cached = cache.profiles[id];
+    if (cached && Date.now() - cached.at < 300000) {
+      return Promise.resolve(knownPhoto(id, cached.data && cached.data.avatar));
+    }
+    if (fullPhotoPromises[id]) return fullPhotoPromises[id];
+    if (visibleCheck && !visibleCheck()) return Promise.resolve(null);
+    var generation = photoGeneration;
+    var p = request('POST', '/api/user/full', { body: { userId: id } }).then(function (r) {
+      if (generation !== photoGeneration) return '';
+      var full = r && r.ok && r.data ? normalizeProfile(r.data) : null;
+      if (full) {
+        rememberPerson(full);
+        cache.profiles[id] = { data: full, at: Date.now() };
+        return knownPhoto(id, full.avatar);
+      }
+      if (r && (r.status === 403 || r.status === 429)) return '';
+      cache.profiles[id] = { data: directory[id] ? Object.assign({}, directory[id], { photos: [] }) : { id: id, photos: [], avatar: '' }, at: Date.now() - 240000 };
+      return knownPhoto(id, '');
+    }).catch(function () { return ''; }).finally(function () {
+      if (fullPhotoPromises[id] === p) delete fullPhotoPromises[id];
+    });
+    fullPhotoPromises[id] = p;
+    return p;
+  }
+
+  var photoGeneration = 0;
+  var photoObserver = null;
+  var photoWaiting = typeof Map === 'function' ? new Map() : null;
+
+  function elementVisible(el) {
+    if (!el || !el.isConnected || !el.getClientRects().length) return false;
+    var r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && r.bottom > 0 && r.right > 0 && r.top < (window.innerHeight || 0) && r.left < (window.innerWidth || 0);
+  }
+
+  function whenPhotoVisible(el, cb) {
+    if (typeof IntersectionObserver !== 'function' || !photoWaiting) {
+      if (elementVisible(el)) cb();
+      else setTimeout(function retry() {
+        if (!el.isConnected) return;
+        if (elementVisible(el)) cb();
+        else setTimeout(retry, 1000);
+      }, 300);
+      return;
+    }
+    if (!photoObserver) {
+      photoObserver = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) return;
+          var fn = photoWaiting.get(entry.target);
+          if (!fn) return;
+          photoObserver.unobserve(entry.target);
+          photoWaiting.delete(entry.target);
+          fn();
+        });
+      });
+    }
+    photoWaiting.set(el, cb);
+    photoObserver.observe(el);
+    if (photoWaiting.size > 100) {
+      photoWaiting.forEach(function (_, node) {
+        if (node !== el && !node.isConnected) {
+          photoObserver.unobserve(node);
+          photoWaiting.delete(node);
+        }
+      });
+    }
+  }
+
+  function installPhotoStyle() {
+    if (document.getElementById('snf-shared-photo-style')) return;
+    var st = document.createElement('style');
+    st.id = 'snf-shared-photo-style';
+    st.textContent = [
+      '.snf-photo-host{position:relative!important;overflow:hidden}',
+      '.snf-photo-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;border:0;border-radius:inherit;z-index:0;pointer-events:none}',
+      '.snf-photo-host>.snf-nb-dot,.snf-photo-host>.snf-nb-dist{z-index:3}',
+      '.snf-photo-host.snf-on::after{z-index:3}',
+      '.snf-photo-blur{filter:blur(14px);transform:scale(1.15)}',
+      '.snf-photo-reveal{position:absolute;inset:0;z-index:2;width:100%;height:100%;margin:0;padding:3px;border:0;border-radius:inherit;background:rgba(7,16,30,.28);color:#fff;font:600 12px/1.15 Roboto,sans-serif;text-shadow:0 1px 3px #000;cursor:pointer;display:flex;align-items:center;justify-content:center;text-align:center;white-space:normal;overflow-wrap:anywhere;box-sizing:border-box}',
+      '.snf-photo-gallery-item{position:relative;flex:0 0 180px;width:180px;height:220px;border-radius:10px;background:#0a1526;border:1px solid rgba(255,255,255,.12)}',
+      '.snf-ib-av.snf-photo-host .snf-photo-reveal,.snf-sheet-av.snf-photo-host .snf-photo-reveal,.snf-our-pin-av.snf-photo-host .snf-photo-reveal{font-size:8px;padding:2px;line-height:1.05}'
+    ].join('');
+    (document.head || document.documentElement).appendChild(st);
+  }
+
+  function renderPhoto(container, userId, preferred, opts) {
+    opts = opts || {};
+    installPhotoStyle();
+    var id = userId ? String(userId) : '';
+    container.classList.add('snf-photo-host');
+    container.style.backgroundImage = '';
+    container.dataset.snfPhotoUser = id;
+
+    var old = container.__snfPhoto;
+    var state = { cancelled: false, current: '' };
+    if (old) old.cancelled = true;
+    container.__snfPhoto = state;
+
+    var img = container.querySelector(':scope > .snf-photo-img');
+    if (!img) {
+      img = document.createElement('img');
+      img.className = 'snf-photo-img';
+      img.alt = '';
+      img.referrerPolicy = 'no-referrer';
+      img.style.visibility = 'hidden';
+      container.insertBefore(img, container.firstChild);
+    }
+
+    var tried = {};
+    var queue = [];
+    var stage = 0;
+    var started = false;
+    var finishedApi = false;
+    var generation = photoGeneration;
+
+    function alive() { return !state.cancelled && generation === photoGeneration; }
+
+    function addPair(url) {
+      if (!url || blockedPhoto(id, url)) return;
+      var info = photoInfo[url];
+      queue.push(url);
+      var thumb = info && info.thumb;
+      if (!thumb && !(info && info.thumb === url)) thumb = thumbnailUrl(id, url, '');
+      if (thumb && isNsfwPhoto(url)) thumb = markedPhoto(thumb, true);
+      if (thumb && thumb !== url) queue.push(thumb);
+    }
+
+    function clearReveal() {
+      var b = container.querySelector(':scope > .snf-photo-reveal');
+      if (b) b.remove();
+    }
+
+    function show(url) {
+      if (!alive()) return;
+      state.current = url;
+      var nsfw = isNsfwPhoto(url);
+      img.classList.toggle('snf-photo-blur', nsfw);
+      img.style.visibility = 'visible';
+      container.dataset.snfPhoto = nsfw ? 'nsfw' : 'shown';
+      clearReveal();
+      if (nsfw) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'snf-photo-reveal';
+        var label = SNF.t ? SNF.t('Tocar para ver') : 'Tocar para ver';
+        if (SNF.lang && SNF.lang() === 'en') label = 'Tap to view';
+        b.textContent = label;
+        b.setAttribute('aria-label', label);
+        b.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); });
+        b.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          img.classList.remove('snf-photo-blur');
+          container.dataset.snfPhoto = 'revealed';
+          b.remove();
+        });
+        container.appendChild(b);
+      }
+    }
+
+    function next() {
+      if (!alive()) return;
+      while (queue.length) {
+        var url = queue.shift();
+        if (!url || tried[url] || blockedPhoto(id, url)) continue;
+        tried[url] = true;
+        tryLoad(url);
+        return;
+      }
+      img.style.visibility = 'hidden';
+      img.removeAttribute('src');
+      clearReveal();
+      state.current = '';
+      container.dataset.snfPhoto = 'empty';
+
+      if (opts.gallery && opts.index > 0) return;
+      if (stage === 0) {
+        stage = 1;
+        var dom = pagePhoto(id);
+        if (dom && !tried[dom]) {
+          queue.push(dom);
+          next();
+          return;
+        }
+      }
+      if (stage <= 1 && !finishedApi) {
+        stage = 2;
+        waitAndFetch();
+      }
+    }
+
+    function tryLoad(url) {
+      var loader = new Image();
+      loader.referrerPolicy = 'no-referrer';
+      loader.onload = function () {
+        if (!alive()) return;
+        img.src = url;
+        show(url);
+      };
+      loader.onerror = function () { if (alive()) next(); };
+      loader.src = url;
+    }
+
+    function waitAndFetch() {
+      if (finishedApi || !alive()) return;
+      var run = function () {
+        if (!alive() || finishedApi) return;
+        if (!elementVisible(container)) {
+          if (container.isConnected) whenPhotoVisible(container, run);
+          else {
+            // The observer disconnected this element; reattach observation if Angular or the app inserts it later.
+            setTimeout(function () {
+              if (!alive()) return;
+              if (container.isConnected) whenPhotoVisible(container, run);
+            }, 500);
+          }
+          return;
+        }
+        finishedApi = true;
+        var cached = cache.profiles[id];
+        var hadCachedPhoto = cached && cached.data && cached.data.avatar;
+        fetchFullPhoto(id, function () { return elementVisible(container); }).then(function (url) {
+          if (!alive()) return;
+          if (url === null) {
+            finishedApi = false;
+            whenPhotoVisible(container, run);
+            return;
+          }
+          if (url) {
+            var before = Object.keys(tried).length;
+            addPair(url);
+            if (queue.some(function (u) { return !tried[u]; })) {
+              nextFromApi();
+              return;
+            }
+            if (hadCachedPhoto && opts.refreshCached && before >= 0) {
+              // Keep the cached response; do not bypass the cache.
+            }
+          }
+        });
+      };
+      whenPhotoVisible(container, run);
+    }
+
+    function nextFromApi() {
+      next();
+    }
+
+    function start() {
+      if (started || !alive()) return;
+      started = true;
+      if (opts.gallery) addPair(preferred);
+      else {
+        var initial = preferred && !blockedPhoto(id, preferred) ? preferred : knownPhoto(id, '');
+        if (initial && isNsfwPhoto(initial)) {
+          var safer = knownPhoto(id, '');
+          if (safer && !isNsfwPhoto(safer)) initial = safer;
+        }
+        addPair(initial);
+      }
+      next();
+    }
+
+    // Load displayed images only when the card or avatar becomes visible.
+    whenPhotoVisible(container, start);
+    return state;
   }
 
   function isOnlineFrom(flat, person) {
@@ -468,6 +1022,386 @@
     return out;
   }
 
+  var SAFE_KEY = 'snf.safeMode.v1';
+  var HEALTH_KEY = 'snf.apiHealth.v1:' + String(SNF.session || 'local');
+  var safeMemory = false;
+  var endpointHealth = {};
+  var activeControllers = [];
+  var healthListeners = [];
+  var healthNotifyQueued = false;
+
+  try {
+    var savedHealth = JSON.parse(sessionStorage.getItem(HEALTH_KEY) || '{}');
+    if (savedHealth && typeof savedHealth === 'object' && !Array.isArray(savedHealth)) endpointHealth = savedHealth;
+  } catch (e) {}
+
+  var GUARD_D = {
+    'La API cambió; usando la página': 'The API changed; using the page',
+    'Modo seguro': 'Safe mode',
+    'Modo seguro activado: solo funciones visuales.': 'Safe mode is on: visual features only.',
+    'Detiene las llamadas a la API de estos scripts y deja solo las funciones visuales.': 'Stops these scripts from calling the API and leaves only visual features.',
+    'Mostrando contenido de la página': 'Showing content from the page',
+    'Tocar para ver': 'Tap to view'
+  };
+  if (SNF.addTranslations) SNF.addTranslations(GUARD_D);
+
+  function gl(es) {
+    try {
+      if (SNF.lang && SNF.lang() === 'en') return GUARD_D[es] || es;
+    } catch (e) {}
+    return es;
+  }
+
+  function isSafeMode() {
+    try {
+      if (!window.__SNF_IOS_BUNDLE__ && window.SnfBridge && typeof window.SnfBridge.isSafeMode === 'function') {
+        return !!window.SnfBridge.isSafeMode();
+      }
+    } catch (e) {}
+    try {
+      var v = localStorage.getItem(SAFE_KEY);
+      if (v != null) return v === 'true';
+    } catch (e) {}
+    return safeMemory;
+  }
+
+  function notifyHealth() {
+    if (healthNotifyQueued) return;
+    healthNotifyQueued = true;
+    setTimeout(function () {
+      healthNotifyQueued = false;
+      drawSafeMode(true);
+      healthListeners.forEach(function (cb) { try { cb(); } catch (e) {} });
+    }, 0);
+  }
+
+  function saveHealth() {
+    try { sessionStorage.setItem(HEALTH_KEY, JSON.stringify(endpointHealth)); } catch (e) {}
+  }
+
+  function healthOf(key) {
+    if (!endpointHealth[key] || typeof endpointHealth[key] !== 'object') endpointHealth[key] = { errors: 0, unavailable: false, reason: '' };
+    return endpointHealth[key];
+  }
+
+  function unavailable(method, path) {
+    var h = endpointHealth[String(method).toUpperCase() + ':' + String(path).split('?')[0]];
+    return !!(h && h.unavailable);
+  }
+
+  function changedError(status) {
+    return { ok: false, status: status || 0, apiChanged: true, code: 'api-changed', message: gl('La API cambió; usando la página') };
+  }
+  function safeError() {
+    return { ok: false, status: 0, safeMode: true, code: 'safe-mode', message: gl('Modo seguro activado: solo funciones visuales.') };
+  }
+  function blockedResult(key) {
+    if (isSafeMode()) return safeError();
+    var h = endpointHealth[key];
+    if (h && h.unavailable) return changedError(h.status);
+    return null;
+  }
+
+  function recordHealth(key, result) {
+    var h = healthOf(key);
+    if (result.ok) {
+      if (!h.unavailable && h.errors) { h.errors = 0; saveHealth(); }
+      return result;
+    }
+    if (h.unavailable) return Object.assign({}, result, changedError(result.status));
+    var status = result.status || 0;
+    // Being logged out is not evidence that the API changed.
+    if (result.authRequired) return result;
+    h.errors = (h.errors || 0) + 1;
+    if (status === 404 || status === 410 || result.unexpectedShape || h.errors >= 3) {
+      h.unavailable = true;
+      h.status = status;
+      h.reason = status === 404 || status === 410 ? 'gone' : (result.unexpectedShape ? 'shape' : 'errors');
+      saveHealth();
+      notifyHealth();
+      return Object.assign({}, result, changedError(status));
+    }
+    saveHealth();
+    return result;
+  }
+
+  function obj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+  function profileShape(v) {
+    if (!obj(v)) return false;
+    if (v.user != null) return profileShape(v.user);
+    if (v.visitor != null) return profileShape(v.visitor);
+    return !!(v._id || v.id);
+  }
+  function expectedShape(method, path, data) {
+    if (method === 'PUT' && path === '/api/visitor/current/location') return data == null || obj(data) || typeof data === 'boolean';
+    if (!obj(data)) return false;
+    if (path === '/api/authenticate/current') {
+      return !!(data._id || (obj(data.user) && data.user._id) || (obj(data.visitor) && data.visitor._id));
+    }
+    if (path === '/api/v2/post-authentication/chat-data') {
+      var cd = data.conversationData;
+      if (!obj(cd)) return false;
+      if (cd.conversations == null && cd.pinnedConversations == null) return false;
+      if (cd.conversations != null && !Array.isArray(cd.conversations)) return false;
+      if (cd.pinnedConversations != null && !Array.isArray(cd.pinnedConversations)) return false;
+      var all = (cd.conversations || []).concat(cd.pinnedConversations || []);
+      return all.every(function (c) { return obj(c) && !!(c._id || c.id); });
+    }
+    if (path === '/api/messages') {
+      return Array.isArray(data.messages) && data.messages.every(function (m) {
+        return obj(m) && !!(m._id || m.id) && (m.author != null || m.userIdFrom != null);
+      });
+    }
+    if (path === '/api/advanced-filter/search') {
+      return obj(data.result) && Array.isArray(data.result.nearbyUsers) &&
+        data.result.nearbyUsers.every(function (p) { return profileShape(p); });
+    }
+    if (path === '/api/user/full') return profileShape(data);
+    if (path === '/api/visitor/current/location') {
+      if (!Object.prototype.hasOwnProperty.call(data, 'location')) return false;
+      if (data.location == null) return true;
+      return obj(data.location) && Array.isArray(data.location.coordinates) && data.location.coordinates.length >= 2;
+    }
+    return true;
+  }
+
+  function setSafeMode(on) {
+    on = !!on;
+    safeMemory = on;
+    try { localStorage.setItem(SAFE_KEY, on ? 'true' : 'false'); } catch (e) {}
+    try {
+      if (!window.__SNF_IOS_BUNDLE__ && window.SnfBridge && typeof window.SnfBridge.setSafeMode === 'function') {
+        window.SnfBridge.setSafeMode(on);
+      }
+    } catch (e) {}
+    if (on) {
+      activeControllers.slice().forEach(function (c) { try { c.abort(); } catch (e) {} });
+    }
+    lastSafe = on;
+    notifyHealth();
+    return on;
+  }
+
+  var lastSafe = null;
+  var safeRow = null;
+  function drawSafeMode(force) {
+    var panel = document.getElementById('snf-panel');
+    if (!panel) return;
+    var on = isSafeMode();
+    var label = gl('Modo seguro');
+    var desc = gl('Detiene las llamadas a la API de estos scripts y deja solo las funciones visuales.');
+    var sig = [on, label].join('|');
+
+    if (!document.getElementById('snf-safe-style')) {
+      var st = document.createElement('style');
+      st.id = 'snf-safe-style';
+      st.textContent =
+        '#snf-panel #snf-safe-mode{box-sizing:border-box;display:flex;align-items:flex-start;gap:8px;margin:0 0 10px;padding:8px 9px;border:1px solid rgba(255,255,255,.13);border-radius:11px;background:rgba(7,16,30,.45);color:#d4d9e4;font-size:13px;cursor:pointer;min-width:0}' +
+        '#snf-panel #snf-safe-mode input{width:18px;height:18px;margin:1px 0 0;padding:0;flex:none;accent-color:#e6c98a}' +
+        '#snf-safe-mode .snf-safe-desc{display:block;font-size:11px;line-height:1.35;color:#aebcd0;margin-top:2px}' +
+        '.snf-api-notice{box-sizing:border-box;flex:none;margin:8px 12px 0;padding:7px 10px;border:1px solid rgba(230,201,138,.4);border-radius:8px;background:rgba(230,201,138,.1);color:#e6c98a;font-size:12px;line-height:1.4}';
+      (document.head || document.documentElement).appendChild(st);
+    }
+    if (!safeRow) {
+      safeRow = document.createElement('label');
+      safeRow.id = 'snf-safe-mode';
+      safeRow.setAttribute('data-snf-user', '');
+      var input = document.createElement('input');
+      input.type = 'checkbox';
+      input.id = 'snf-safe-mode-toggle';
+      input.setAttribute('role', 'switch');
+      input.onchange = function () { setSafeMode(input.checked); };
+      var box = document.createElement('span');
+      var title = document.createElement('span');
+      title.className = 'snf-safe-title';
+      var sub = document.createElement('span');
+      sub.className = 'snf-safe-desc';
+      box.appendChild(title);
+      box.appendChild(sub);
+      safeRow.appendChild(input);
+      safeRow.appendChild(box);
+    }
+    var anchor = panel.querySelector('#snf-unified-launcher') || panel.querySelector('#snf-accounts') || panel.querySelector('#snf-panel-head');
+    if (anchor) {
+      if (anchor.nextSibling !== safeRow) anchor.insertAdjacentElement('afterend', safeRow);
+    } else if (safeRow.parentElement !== panel) panel.insertBefore(safeRow, panel.firstChild);
+    if (force || safeRow.dataset.sig !== sig) {
+      safeRow.dataset.sig = sig;
+      safeRow.querySelector('input').checked = on;
+      safeRow.querySelector('.snf-safe-title').textContent = label;
+      safeRow.querySelector('.snf-safe-desc').textContent = desc;
+    }
+  }
+
+  function ownPageElement(el) {
+    return !el || !!(el.closest && el.closest('#snf-panel,[id^="snf-"][id$="-sheet"],.snf-our-pin'));
+  }
+  function pageText(el) {
+    if (!el) return '';
+    return String(el.textContent || '').replace(/\s+/g, ' ').trim();
+  }
+  function pageId(el) {
+    if (!el) return '';
+    try { if (SNF.idOf) { var id = SNF.idOf(el); if (id) return String(id); } } catch (e) {}
+    var host = el.closest ? el.closest('[data-user-id],[data-userid],[data-visitor-id]') : null;
+    if (host) return host.getAttribute('data-user-id') || host.getAttribute('data-userid') || host.getAttribute('data-visitor-id') || '';
+    return '';
+  }
+  function visiblePageName(el, id) {
+    var c = el.querySelectorAll('[data-testid="cruiserNameLabel"],[data-testid="profileName"],[class*="name" i],[class*="title" i],strong,b');
+    for (var i = 0; i < c.length; i++) {
+      if (c[i].closest('[data-testid="msgConversationPreview"],[data-testid="chatListMsgPreview"],.content-preview')) continue;
+      var t = pageText(c[i]);
+      if (t && t.length <= 80) return t;
+    }
+    var img = el.querySelector('img[alt]');
+    if (img && img.getAttribute('alt')) return img.getAttribute('alt').trim();
+    var aria = el.getAttribute('aria-label') || el.getAttribute('title');
+    if (aria) return aria.trim();
+    return el.matches && el.matches('img') ? ((SNF.lang && SNF.lang() === 'en') ? 'Profile ' : 'Perfil ') + id.slice(-4) :
+      ((SNF.lang && SNF.lang() === 'en') ? 'Profile ' : 'Perfil ') + id.slice(-4);
+  }
+
+  function pageConversations() {
+    var out = [], seen = {};
+    var rows = [];
+    try { rows = SNF.chatRows ? SNF.chatRows() : []; } catch (e) {}
+    rows.forEach(function (row) {
+      if (ownPageElement(row)) return;
+      var id;
+      try { id = String(row.dataset.snfId || SNF.idOf(row) || ''); } catch (e) { id = ''; }
+      if (!id || seen[id]) return;
+      seen[id] = true;
+      var unit = row.closest('chat-list-vertical-item') || row;
+      var preview = unit.querySelector('[data-testid="msgConversationPreview"],[data-testid="chatListMsgPreview"],.content-preview');
+      var unreadEl = unit.querySelector('[data-testid*="unread" i],[class*="unread" i]');
+      var unreadText = pageText(unreadEl);
+      var unread = /^\d+$/.test(unreadText) ? Number(unreadText) : 0;
+      var cid = 'page-' + id;
+      (cache.inbox && cache.inbox.conversationData ? (cache.inbox.conversationData.pinnedConversations || []).concat(cache.inbox.conversationData.conversations || []) : []).forEach(function (c) {
+        if (c && resolvePartnerId(c, myId) === id) cid = String(c._id || c.id || cid);
+      });
+      out.push({
+        conversationId: cid, userId: id, name: visiblePageName(unit, id), age: null,
+        avatar: pagePhoto(id) || knownPhoto(id, ''), online: false, unread: unread,
+        preview: pageText(preview), lastAt: 0, mine: false, nativePinned: false, location: '', fromPage: true
+      });
+    });
+    return out;
+  }
+
+  function pagePeople() {
+    var out = [], seen = {};
+    function add(id, el) {
+      id = String(id || '');
+      if (!id || seen[id] || id === myId || ownPageElement(el)) return;
+      seen[id] = true;
+      var avatar = pagePhoto(id) || knownPhoto(id, '');
+      var name = el.tagName === 'IMG' ? (el.getAttribute('alt') || '') : visiblePageName(el, id);
+      if (!name) name = (directory[id] && directory[id].name) || ((SNF.lang && SNF.lang() === 'en') ? 'Profile ' : 'Perfil ') + id.slice(-4);
+      out.push({ id: id, name: name, rawName: name, age: null, bio: '', distance: null, online: false, photos: avatar ? [avatar] : [], avatar: avatar, city: '', state: '', stats: [], fromPage: true });
+    }
+    var selectors = [
+      ['[data-testid="markerUserContainer"],app-marker-user-content,.maplibregl-marker', 'marker'],
+      ['[data-user-id],[data-userid],[data-visitor-id]', 'attr'],
+      ['a[href*="/profile/"],a[href*="/profiles/"]', 'link']
+    ];
+    selectors.forEach(function (pair) {
+      document.querySelectorAll(pair[0]).forEach(function (el) {
+        if (ownPageElement(el)) return;
+        var id = '';
+        if (pair[1] === 'link') {
+          var m = (el.getAttribute('href') || '').match(/\/profiles?\/([^/?#]+)/);
+          if (m) id = m[1];
+        } else {
+          id = el.getAttribute('data-user-id') || el.getAttribute('data-userid') || el.getAttribute('data-visitor-id') || '';
+          if (!id) {
+            var inner = el.querySelector('[data-user-id],[data-userid],[data-visitor-id]');
+            if (inner) id = inner.getAttribute('data-user-id') || inner.getAttribute('data-userid') || inner.getAttribute('data-visitor-id') || '';
+          }
+          if (!id) id = pageId(el);
+        }
+        if (id) add(id, el);
+      });
+    });
+    pageConversations().forEach(function (c) {
+      if (seen[c.userId] || c.userId === myId) return;
+      seen[c.userId] = true;
+      out.push({ id: c.userId, name: c.name, rawName: c.name, age: null, bio: '', distance: null, online: false, photos: c.avatar ? [c.avatar] : [], avatar: c.avatar, city: '', state: '', stats: [], fromPage: true });
+    });
+    document.querySelectorAll('img[src*="profile.sniffiesassets.com/"]').forEach(function (img) {
+      if (ownPageElement(img)) return;
+      try {
+        var u = new URL(img.getAttribute('src'), location.href);
+        var id = decodeURIComponent(u.pathname.split('/')[1] || '');
+        if (/^[a-f0-9]{24}$/i.test(id)) add(id, img);
+      } catch (e) {}
+    });
+    return out;
+  }
+
+  function pageMessages(c) {
+    var out = [];
+    if (!c) return out;
+    var id = String(c.userId || '');
+    var matchesRoute = false;
+    var route = location.pathname.match(/^\/profile\/([^/?#]+)\/chat/);
+    if (route && route[1] === id) matchesRoute = true;
+    var containers = [];
+    if (matchesRoute) {
+      var panel = document.querySelector('app-profile-panel-chat,app-chat-messages,.chat-messages,[data-testid="chatMessages"]');
+      if (panel && !ownPageElement(panel)) containers.push(panel);
+    }
+    document.querySelectorAll('[data-conversation-id]').forEach(function (el) {
+      if (!ownPageElement(el) && el.getAttribute('data-conversation-id') === String(c.conversationId) && containers.indexOf(el) < 0) containers.push(el);
+    });
+    containers.forEach(function (container) {
+      container.querySelectorAll('app-chat-message,[data-testid="chatMessage"],[data-testid="messageBubble"],.message-bubble').forEach(function (el, i) {
+        if (el.parentElement && el.parentElement.closest('app-chat-message,[data-testid="chatMessage"],[data-testid="messageBubble"],.message-bubble')) return;
+        var textEl = el.querySelector('[data-testid="messageText"],.message-text,.message-content');
+        var text = pageText(textEl || el);
+        if (!text) return;
+        var cls = String(el.className || '');
+        var author = el.getAttribute('data-author') || '';
+        var mine = !!(myId && author === myId) || el.getAttribute('data-mine') === 'true' ||
+          /(^|[\s_-])(sent|mine|outgoing|own)([\s_-]|$)/i.test(cls) ||
+          !!el.querySelector('.sent,.mine,.outgoing');
+        out.push({ id: 'page-msg-' + out.length, author: author, mine: mine, text: text, photo: '', at: 0 });
+      });
+    });
+    if (!out.length) {
+      var found = pageConversations().filter(function (x) { return x.userId === id; })[0];
+      if (found && found.preview) out.push({ id: 'page-preview-' + id, author: id, mine: false, text: found.preview, photo: '', at: 0 });
+      else if (c.preview) out.push({ id: 'page-preview-' + id, author: c.mine ? myId : id, mine: !!c.mine, text: c.preview, photo: '', at: 0 });
+    }
+    return out;
+  }
+
+  function fallbackNotice(sheet, paths) {
+    if (!sheet) return;
+    var safe = isSafeMode();
+    var changed = (paths || []).some(function (p) {
+      var parts = p.split(' ');
+      return parts.length === 2 ? unavailable(parts[0], parts[1]) : Object.keys(endpointHealth).some(function (k) {
+        return k.slice(k.indexOf(':') + 1) === p && endpointHealth[k] && endpointHealth[k].unavailable;
+      });
+    });
+    var notice = sheet.querySelector(':scope > .snf-api-notice');
+    if (!safe && !changed) { if (notice) notice.remove(); return; }
+    drawSafeMode(false);
+    if (!notice) {
+      notice = document.createElement('div');
+      notice.className = 'snf-api-notice';
+      notice.setAttribute('role', 'status');
+      notice.setAttribute('data-snf-user', '');
+      var body = sheet.querySelector('#snf-nb-body,#snf-ib-body');
+      if (body) sheet.insertBefore(notice, body);
+      else sheet.appendChild(notice);
+    }
+    var text = gl(safe ? 'Modo seguro activado: solo funciones visuales.' : 'La API cambió; usando la página');
+    if (notice.textContent !== text) notice.textContent = text;
+  }
+
   function pumpQueue() {
     while (activeCount < MAX_CONCURRENT && queue.length) {
       var job = queue.shift();
@@ -486,6 +1420,9 @@
     if (!ALLOWED_ENDPOINTS[m + ':' + cleanPath]) {
       return Promise.resolve({ ok: false, status: 0, message: 'Endpoint no permitido: ' + m + ' ' + cleanPath });
     }
+    var endpointKey = m + ':' + cleanPath;
+    var blocked = blockedResult(endpointKey);
+    if (blocked) return Promise.resolve(blocked);
     if (Date.now() < backoffUntil) {
       var waitSec = Math.ceil((backoffUntil - Date.now()) / 1000);
       return Promise.resolve({ ok: false, rateLimited: true, status: 429, retryAfterMs: backoffUntil - Date.now(), message: 'Límite temporal de Sniffies. Espera ' + waitSec + ' s o usa la interfaz normal.' });
@@ -508,6 +1445,15 @@
     var promise = new Promise(function (resolve) {
       queue.push({
         run: function () {
+          var stopped = blockedResult(endpointKey);
+          if (stopped) {
+            resolve(stopped);
+            return Promise.resolve();
+          }
+          if (Date.now() < backoffUntil) {
+            resolve({ ok: false, rateLimited: true, status: 429, message: 'Límite temporal de Sniffies. Espera ' + Math.ceil((backoffUntil - Date.now()) / 1000) + ' s o usa la interfaz normal.' });
+            return Promise.resolve();
+          }
           var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
           var timer = setTimeout(function () { try { if (ctrl) ctrl.abort(); } catch (e) {} }, opts.timeoutMs || 15000);
           var headers = { 'Accept': 'application/json, text/plain, */*', 'ngsw-bypass': 'true' };
@@ -515,34 +1461,54 @@
           var init = { method: m, credentials: 'include', headers: headers, __snfInternal: true };
           if (bodyStr) init.body = bodyStr;
           if (ctrl) init.signal = ctrl.signal;
+          if (ctrl) activeControllers.push(ctrl);
+          var settled = false;
+          function finish(result) {
+            if (settled) return;
+            settled = true;
+            if (ctrl) {
+              var ix = activeControllers.indexOf(ctrl);
+              if (ix >= 0) activeControllers.splice(ix, 1);
+            }
+            if (isSafeMode()) resolve(safeError());
+            else resolve(recordHealth(endpointKey, result));
+          }
           return fetch(url, init).then(function (res) {
             clearTimeout(timer);
             var st = res.status;
+            if (isSafeMode()) return finish(safeError());
             if (st === 401 || (st === 205 && cleanPath === '/api/authenticate/current')) {
               clearCaches();
-              return resolve({ ok: false, authRequired: true, status: st, message: 'Inicia sesión en Sniffies para ver estos datos.' });
+              return finish({ ok: false, authRequired: true, status: st, message: 'Inicia sesión en Sniffies para ver estos datos.' });
             }
             if (st === 403 || st === 429) {
               var ra = res.headers && res.headers.get && res.headers.get('Retry-After');
               var ms = ra && isFinite(Number(ra)) ? Math.max(5000, Number(ra) * 1000) : backoffMs;
               backoffUntil = Date.now() + ms;
               backoffMs = Math.min(120000, backoffMs * 2);
-              return resolve({ ok: false, rateLimited: true, status: st, retryAfterMs: ms, message: 'Sniffies limitó la petición (' + st + '). Usa la interfaz normal o reintenta luego.' });
+              return finish({ ok: false, rateLimited: true, status: st, retryAfterMs: ms, message: 'Sniffies limitó la petición (' + st + '). Usa la interfaz normal o reintenta luego.' });
             }
             return res.text().then(function (text) {
               var data = null;
               try { data = text ? JSON.parse(text) : {}; } catch (e) { data = null; }
-              if (st >= 200 && st < 300) {
-                backoffMs = 15000;
-                emitObserved(cleanPath, url, data, st);
-                return resolve({ ok: true, status: st, data: data });
+            if (isSafeMode()) return finish(safeError());
+            if (st >= 200 && st < 300) {
+              backoffMs = 15000;
+              if (!expectedShape(m, cleanPath, data)) {
+                return finish({ ok: false, status: st, unexpectedShape: true, message: gl('La API cambió; usando la página') });
               }
-              return resolve({ ok: false, status: st, data: data, message: 'Error HTTP ' + st });
+              // Reset the local error counter before notifying feature listeners.
+              var h = healthOf(endpointKey);
+              if (!h.unavailable) h.errors = 0;
+              emitObserved(cleanPath, url, data, st);
+              return finish({ ok: true, status: st, data: data });
+            }
+            return finish({ ok: false, status: st, data: data, message: 'Error HTTP ' + st });
             });
           }).catch(function (err) {
             clearTimeout(timer);
             var msg = (err && err.name === 'AbortError') ? 'Tiempo de espera agotado (15 s).' : 'Error de red al consultar Sniffies.';
-            resolve({ ok: false, status: 0, message: msg });
+            finish({ ok: false, status: 0, message: msg });
           });
         }
       });
@@ -554,6 +1520,9 @@
   }
 
   function ensureAuth(force) {
+    if (isSafeMode()) return Promise.resolve(safeError());
+    var authHealth = endpointHealth['POST:/api/authenticate/current'];
+    if (authHealth && authHealth.unavailable) return Promise.resolve(changedError(authHealth.status));
     if (!force && cache.auth && cache.auth.id) return Promise.resolve({ ok: true, id: cache.auth.id, accountType: cache.auth.accountType });
     return request('POST', '/api/authenticate/current', { body: {} }).then(function (r) {
       if (!r.ok) return r;
@@ -562,7 +1531,93 @@
     });
   }
 
+  function unifiedRead(args) {
+    if (isSafeMode()) return Promise.resolve(safeError());
+    args = args || {};
+    if (args.op !== 'inbox' && args.op !== 'conversation') {
+      return Promise.resolve({ ok: false, code: 'invalid' });
+    }
+    function fail(r) {
+      return { ok: false, status: (r && r.status) || 0, code: r && r.safeMode ? 'safe-mode' : (r && r.apiChanged ? 'api-changed' : (r && r.authRequired ? 'auth' : 'failed')) };
+    }
+    return ensureAuth(false).then(function (auth) {
+      if (!auth || !auth.ok || !auth.id) return fail(auth);
+      var self = String(auth.id);
+      if (args.op === 'inbox') {
+        return request('GET', '/api/v2/post-authentication/chat-data').then(function (r) {
+          if (!r.ok) return fail(r);
+          if (String(myId) !== self) return { ok: false, code: 'auth' };
+          var n = normalizeInbox(r.data || {}, self);
+          return {
+            ok: true,
+            conversations: n.conversations.map(function (c) {
+              return {
+                conversationId: String(c.conversationId || ''),
+                userId: String(c.userId || ''),
+                name: String(c.name || ''),
+                avatar: c.avatar || '',
+                preview: String(c.preview || ''),
+                lastAt: c.lastAt || 0,
+                unread: Number(c.unread) || 0,
+                mine: !!c.mine,
+                location: c.location || ''
+              };
+            })
+          };
+        });
+      }
+      var q = { conversationId: String(args.conversationId || ''), earliestLoadedMessageId: args.cursor || 'null' };
+      if (args.location) q.conversationLocation = String(args.location);
+      return request('GET', '/api/messages', { query: q }).then(function (r) {
+        if (!r.ok) return fail(r);
+        if (String(myId) !== self) return { ok: false, code: 'auth' };
+        return {
+          ok: true,
+          messages: normalizeMessages(r.data, self).map(function (m) {
+            return { id: m.id, mine: !!m.mine, text: m.text, photo: m.photo, at: m.at || 0 };
+          })
+        };
+      });
+    });
+  }
+
+  lastSafe = isSafeMode();
+  function guardTick() {
+    try {
+      var on = isSafeMode();
+      if (on !== lastSafe) {
+        lastSafe = on;
+        if (on) activeControllers.slice().forEach(function (c) { try { c.abort(); } catch (e) {} });
+        notifyHealth();
+      }
+      var panel = document.getElementById('snf-panel');
+      if (panel && (!safeRow || !safeRow.isConnected || !panel.classList.contains('snf-hide'))) drawSafeMode(false);
+    } catch (e) {}
+  }
+  if (SNF.onTick) SNF.onTick(guardTick);
+  setInterval(guardTick, 1000);
+
   SNF.api = {
+    safeMode: isSafeMode,
+    setSafeMode: setSafeMode,
+    unavailable: unavailable,
+    health: function () { return JSON.parse(JSON.stringify(endpointHealth)); },
+    onHealth: function (cb) { if (typeof cb === 'function') healthListeners.push(cb); },
+    fallback: {
+      people: pagePeople,
+      conversations: pageConversations,
+      messages: pageMessages,
+      notice: fallbackNotice,
+      needed: function (method, path) { return isSafeMode() || unavailable(method, path); }
+    },
+    unifiedRead: unifiedRead,
+    photos: {
+      render: renderPhoto,
+      isNsfw: isNsfwPhoto,
+      known: knownPhoto,
+      merge: mergePhotoProfile,
+      page: pagePhoto
+    },
     host: function () { scanResources(); return apiHost; },
     myId: function () { return myId; },
     request: request,

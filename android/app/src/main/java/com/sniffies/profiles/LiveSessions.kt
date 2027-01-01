@@ -2,6 +2,10 @@ package com.sniffies.profiles
 
 /** Referencia a la actividad principal para aplicar scripts en caliente desde el gestor. */
 object LiveSessions {
+    @Volatile var unified: UnifiedInbox? = null
+    @Volatile var activeSessionId: String? = null
+    @Volatile var accounts: java.lang.ref.WeakReference<MainActivity>? = null
+
     @Volatile var factory: SessionWebViewFactory? = null
     @Volatile var sessions: (() -> List<Session>)? = null
 

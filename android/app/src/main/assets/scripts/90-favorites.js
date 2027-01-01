@@ -351,7 +351,8 @@
       it.className = 'snf-sheet-item';
       var av = document.createElement('div');
       av.className = 'snf-sheet-av';
-      if (favs[id].avatar) av.style.backgroundImage = 'url("' + String(favs[id].avatar).replace(/"/g, '') + '")';
+      if (SNF.api && SNF.api.photos) SNF.api.photos.render(av, id, favs[id].avatar);
+      else if (favs[id].avatar) av.style.backgroundImage = 'url("' + String(favs[id].avatar).replace(/"/g, '') + '")';
       var meta = document.createElement('div');
       meta.className = 'snf-sheet-meta';
       var nm = document.createElement('div');

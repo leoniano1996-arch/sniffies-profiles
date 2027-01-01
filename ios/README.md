@@ -1,6 +1,6 @@
-# Sniffies Profiles para iPhone (Safari) · 1.3.9
+# Sniffies Profiles para iPhone (Safari) · 1.4.0
 
-Versión para iPhone del userscript **Sniffies Profiles 1.3.9**, con las mismas funciones que la app de Android salvo las que dependen del WebView nativo (ver [Diferencias con Android](#diferencias-con-android)). Se ejecuta en Safari con la extensión gratuita **Userscripts**.
+Versión para iPhone del userscript **Sniffies Profiles 1.4.0**, con las mismas funciones que la app de Android salvo las que dependen del WebView nativo (ver [Diferencias con Android](#diferencias-con-android)). Se ejecuta en Safari con la extensión gratuita **Userscripts**.
 
 > **Aviso:** proyecto **no oficial**, sin afiliación con Sniffies. Úsalo bajo tu propia responsabilidad y revisa las condiciones del servicio.
 
@@ -26,6 +26,9 @@ En iPhone no hay selector de sesiones dentro de la app. Para usar varias cuentas
 
 ## Funciones
 - Panel desde el **logotipo de Sniffies**; no hay botones flotantes.
+- **Cuentas:** al inicio del panel del logotipo muestra la cuenta activa y permite guardar una lista local de cuentas y perfiles de Safari. El cambio de perfil se hace en Safari; también puedes cerrar la sesión de Sniffies para entrar con otra cuenta. El chat unificado solo está disponible en Android: en iPhone, **Bandeja rápida** muestra únicamente la cuenta activa.
+- **Fotos públicas:** prioriza fotos SFW y desenfoca las fotos públicas NSFW hasta que toques para verlas.
+- **Modo seguro:** desactivado por defecto. Detiene las llamadas a la API del script. Si la API cambia, Cercanos y Bandeja rápida muestran el contenido de la página.
 - **Cercanos** (perfiles cercanos con ficha completa) y **Bandeja rápida** (leer conversaciones y mensajes sin enviar nada ni marcarlos como leídos), usando la API de Sniffies con tu sesión de Safari.
 - **Fijados** con estrella dorada ★ en la pestaña de fijados de Sniffies, notas y lista negra.
 - **Favoritos** en la barra inferior, en lugar de Plus.

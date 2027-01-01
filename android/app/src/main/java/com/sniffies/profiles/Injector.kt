@@ -43,6 +43,7 @@ class Injector(
             SnfBridge(context, session.id, store, apiBaseProvider, tokenProvider),
             BRIDGE_NAME
         )
+        LiveSessions.unified?.attach(web, session.id)
 
         Diag.documentStartSupported = documentStartOk
         if (session.scriptEnabled && documentStartOk) registerStart(web)

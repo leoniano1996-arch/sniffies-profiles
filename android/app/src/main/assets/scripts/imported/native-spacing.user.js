@@ -340,6 +340,7 @@
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 5000);
         try {
+          if (window.SNF && window.SNF.api && window.SNF.api.safeMode && window.SNF.api.safeMode()) return false;
           const response = await fetch(name, { cache: 'force-cache', credentials: 'omit', signal: controller.signal });
           if (!response.ok) return false;
           const source = await response.text();

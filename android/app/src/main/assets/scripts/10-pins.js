@@ -291,7 +291,8 @@
       inner.className = 'snf-our-pin-inner';
       var av = document.createElement('div');
       av.className = 'snf-our-pin-av';
-      if (meta.avatar) av.style.backgroundImage = 'url("' + String(meta.avatar).replace(/"/g, '') + '")';
+      if (SNF.api && SNF.api.photos) SNF.api.photos.render(av, id, meta.avatar);
+      else if (meta.avatar) av.style.backgroundImage = 'url("' + String(meta.avatar).replace(/"/g, '') + '")';
       var info = document.createElement('div');
       info.className = 'snf-our-pin-meta';
       var nm = document.createElement('div');

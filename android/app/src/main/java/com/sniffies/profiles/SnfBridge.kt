@@ -19,6 +19,58 @@ class SnfBridge(
     @JavascriptInterface
     fun sessionId(): String = sessionId
 
+    private fun sessionJson(s: Session): org.json.JSONObject =
+        org.json.JSONObject().put("id", s.id).put("label", s.label).put("scriptEnabled", s.scriptEnabled)
+
+    @JavascriptInterface
+    fun listSessions(): String {
+        val arr = org.json.JSONArray()
+        SessionStore(context).all().forEach { arr.put(sessionJson(it)) }
+        return arr.toString()
+    }
+
+    @JavascriptInterface
+    fun getActive(): String {
+        val id = LiveSessions.activeSessionId ?: sessionId
+        return SessionStore(context).byId(id)?.let { sessionJson(it).toString() } ?: "{}"
+    }
+
+    fun accountRequest(action: String, arg: String = ""): Boolean {
+        val activity = LiveSessions.accounts?.get() ?: return false
+        if (LiveSessions.activeSessionId != sessionId) return false
+        if (action == "switch" || action == "rename" || action == "delete") {
+            if (SessionStore(context).byId(arg) == null) return false
+        }
+        main.post {
+            if (!activity.isFinishing && !activity.isDestroyed) activity.onAccountRequest(sessionId, action, arg)
+        }
+        return true
+    }
+
+    @JavascriptInterface
+    fun switchTo(id: String): Boolean = accountRequest("switch", id)
+
+    @JavascriptInterface
+    fun newSession(): Boolean = accountRequest("new")
+
+    @JavascriptInterface
+    fun manageSessions(): Boolean = accountRequest("manage")
+
+    @JavascriptInterface
+    fun renameSession(id: String): Boolean = accountRequest("rename", id)
+
+    @JavascriptInterface
+    fun deleteSession(id: String): Boolean = accountRequest("delete", id)
+
+    @JavascriptInterface
+    fun openSessionLogin(): Boolean = accountRequest("login")
+
+    @JavascriptInterface
+    fun appAction(action: String): Boolean {
+        if (action !in setOf("scripts", "reload", "favorites", "diagnostics", "scale", "server")) return false
+        return accountRequest("app:" + action)
+    }
+
     @JavascriptInterface
     fun apiBase(): String? = apiBaseProvider()
 
@@ -32,7 +84,17 @@ class SnfBridge(
     fun put(key: String, json: String) = store.put(scopeFor(key), key, json)
 
     @JavascriptInterface
+    fun isSafeMode(): Boolean = SafeMode.enabled(context)
+
+    @JavascriptInterface
+    fun setSafeMode(on: Boolean) {
+        SafeMode.set(context, on)
+        if (on) main.post { LiveSessions.unified?.onSafeMode() }
+    }
+
+    @JavascriptInterface
     fun geocode(query: String): String {
+        if (SafeMode.enabled(context)) return "[]"
         return try {
             val q = java.net.URLEncoder.encode(query, "UTF-8")
             val url = java.net.URL("https://nominatim.openstreetmap.org/search?format=json&limit=5&q=" + q)

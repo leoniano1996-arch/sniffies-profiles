@@ -35,6 +35,7 @@ class MainActivity : AppCompatActivity() {
 
     private val list = mutableListOf<Session>()
     private var current: Session? = null
+    private var unified: UnifiedInbox? = null
 
 
     private val fileChooser =
@@ -73,13 +74,29 @@ class MainActivity : AppCompatActivity() {
         )
 
         LiveSessions.factory = factory
+        unified = UnifiedInbox(this, binding.root, sessions, factory) { session, url ->
+            val fresh = sessions.byId(session.id)
+            if (fresh != null) {
+                switchTo(fresh)
+                LiveSessions.currentWeb()?.loadUrl(url)
+            }
+        }
+        LiveSessions.unified = unified
+        LiveSessions.accounts = java.lang.ref.WeakReference(this)
         LiveSessions.sessions = { sessions.all() }
         askLocation()
         loadProfiles()
 
         binding.spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
-                list.getOrNull(position)?.let { show(it) }
+                // El selector oculto solo refleja la sesión activa; un aviso tardío no debe cambiarla.
+                val selected = list.getOrNull(position) ?: return
+                val active = current
+                if (active == null) show(selected)
+                else if (selected.id != active.id) {
+                    val idx = list.indexOfFirst { it.id == active.id }
+                    if (idx >= 0 && binding.spinner.selectedItemPosition != idx) binding.spinner.setSelection(idx)
+                }
             }
 
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
@@ -98,6 +115,7 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (unified?.back() == true) return
                 val web = binding.container.getChildAt(0) as? WebView
                 if (web == null) { finish(); return }
                 web.evaluateJavascript("(function(){try{return window.__SNF_CLOSE_TOP__?window.__SNF_CLOSE_TOP__():'0';}catch(e){return '0';}})()") { raw ->
@@ -118,7 +136,8 @@ class MainActivity : AppCompatActivity() {
         val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, list.map { it.label })
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         binding.spinner.adapter = adapter
-        show(list.first())
+        val savedId = getSharedPreferences("sessions", MODE_PRIVATE).getString("activeSession", null)
+        show(list.firstOrNull { it.id == savedId } ?: list.first())
     }
 
     private fun refreshSpinner() {
@@ -132,6 +151,17 @@ class MainActivity : AppCompatActivity() {
 
     private fun show(session: Session) {
         current = session
+        LiveSessions.activeSessionId = session.id
+        getSharedPreferences("sessions", MODE_PRIVATE).edit().putString("activeSession", session.id).apply()
+        @Suppress("UNCHECKED_CAST")
+        val spinnerAdapter = binding.spinner.adapter as? ArrayAdapter<String>
+        if (spinnerAdapter != null) {
+            val labels = sessions.all().map { it.label }
+            val existing = (0 until spinnerAdapter.count).map { spinnerAdapter.getItem(it) }
+            val idx = list.indexOfFirst { it.id == session.id }
+            if (existing != labels) refreshSpinner()
+            else if (idx >= 0 && binding.spinner.selectedItemPosition != idx) binding.spinner.setSelection(idx)
+        }
         binding.container.removeAllViews()
 
         if (!factory.isSupported()) {
@@ -147,6 +177,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
+        unified?.beforeShow(session, web)
         (web.parent as? ViewGroup)?.removeView(web)
         LiveSessions.current = web
         binding.container.addView(
@@ -328,6 +359,38 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    internal fun onAccountRequest(caller: String, action: String, arg: String) {
+        if (current?.id != caller) return
+        val url = LiveSessions.currentWeb()?.url ?: return
+        val uri = android.net.Uri.parse(url)
+        val host = uri.host ?: return
+        if (uri.scheme != "https" || !(host == "sniffies.com" || host.endsWith(".sniffies.com"))) return
+        when (action) {
+            "switch" -> sessions.byId(arg)?.let { if (it.id != current?.id) switchTo(it) }
+            "new" -> createProfile(openLogin = true)
+            "manage" -> showSessionsDialog()
+            "rename" -> sessions.byId(arg)?.let { renameSession(it) }
+            "delete" -> sessions.byId(arg)?.let { confirmDelete(it) }
+            "login" -> current?.let { LiveSessions.currentWeb()?.loadUrl("https://sniffies.com/") }
+            "app:scripts" -> openScriptEditor()
+            "app:reload" -> current?.let { LiveSessions.currentWeb()?.reload() }
+            "app:favorites" -> showFavorites()
+            "app:diagnostics" -> startActivity(Intent(this, DiagActivity::class.java))
+            "app:scale" -> chooseScale()
+            "app:server" -> editServer()
+        }
+    }
+
+    override fun onDestroy() {
+        if (LiveSessions.accounts?.get() === this) {
+            LiveSessions.accounts = null
+            LiveSessions.activeSessionId = null
+            if (LiveSessions.unified === unified) LiveSessions.unified = null
+        }
+        unified?.destroy()
+        super.onDestroy()
+    }
+
     private fun showUnsupported() {
         val tv = TextView(this).apply {
             text = UiLang.t(this@MainActivity, "Este Android System WebView no soporta perfiles aislados (MULTI_PROFILE).\n\nActualiza «Android System WebView» desde Play Store y vuelve a abrir.", "This Android System WebView does not support isolated profiles (MULTI_PROFILE).\n\nUpdate “Android System WebView” from the Play Store and open the app again.")
@@ -340,7 +403,7 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    private fun createProfile() {
+    private fun createProfile(openLogin: Boolean = false) {
         val input = EditText(this).apply {
             hint = UiLang.t(this@MainActivity, "Nombre del perfil", "Profile name")
             setText(UiLang.t(this@MainActivity, "Perfil ${list.size + 1}", "Profile ${list.size + 1}"))
@@ -353,8 +416,10 @@ class MainActivity : AppCompatActivity() {
                 val session = sessions.create(label)
                 list.clear()
                 list.addAll(sessions.all())
-                refreshSpinner()
                 show(session)
+                refreshSpinner()
+                // La página inicial de Sniffies muestra su propio inicio de sesión en un perfil nuevo.
+                if (openLogin) setBarCollapsed(true)
             }
             .setNegativeButton(UiLang.t(this, "Cancelar", "Cancel"), null)
             .show()
@@ -372,6 +437,7 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton(UiLang.t(this, "Borrar", "Delete")) { _, _ ->
                 val wasCurrent = current?.id == session.id
                 if (wasCurrent) binding.container.removeAllViews()
+                unified?.forget(session.id)
                 factory.destroy(session)
                 sessions.delete(session.id)
                 list.clear()
@@ -381,6 +447,7 @@ class MainActivity : AppCompatActivity() {
                 } else {
                     current?.let { c -> sessions.byId(c.id) }?.let { current = it }
                     updateSessionsLabel()
+                    refreshSpinner()
                 }
             }
             .setNegativeButton(UiLang.t(this, "Cancelar", "Cancel"), null)

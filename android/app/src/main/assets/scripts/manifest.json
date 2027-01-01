@@ -1,5 +1,5 @@
 {
-  "version": "1.3.9",
+  "version": "1.4.0",
   "scripts": [
     {
       "id": "core",
@@ -14,6 +14,13 @@
       "file": "05-api.js",
       "name": "API compartida",
       "order": 5,
+      "enabled": true
+    },
+    {
+      "id": "accounts",
+      "file": "06-accounts.js",
+      "name": "Cuentas",
+      "order": 6,
       "enabled": true
     },
     {
@@ -98,6 +105,13 @@
       "file": "92-inbox.js",
       "name": "Bandeja rápida",
       "order": 92,
+      "enabled": true
+    },
+    {
+      "id": "unified-inbox",
+      "file": "93-unified-inbox.js",
+      "name": "Chat unificado",
+      "order": 93,
       "enabled": true
     },
     {

@@ -8,7 +8,7 @@
   'use strict';
   if (window.SNF && window.SNF.version) return;
 
-  var VERSION = '1.3.9';
+  var VERSION = '1.4.0';
   var HOST = location.hostname;
   var LOCAL = HOST === 'localhost' || HOST === '127.0.0.1';
   var REMOTE = /(^|\.)sniffies\.com$/.test(HOST);
@@ -884,6 +884,7 @@
   }
 
   function translateTextNode(node) {
+    if (node.parentElement && node.parentElement.closest && node.parentElement.closest('[data-snf-user]')) return;
     if (!textState) return;
     var cur = node.nodeValue;
     if (!cur || !cur.trim()) return;
@@ -1055,6 +1056,14 @@
     SNF.onTick(function () { renderLangSelector(); watchShadowRoots(); translateDom(); });
   }
 
+  SNF.addTranslations = function (dict) {
+    if (!dict || typeof dict !== 'object') return;
+    Object.keys(dict).forEach(function (k) {
+      if (!Object.prototype.hasOwnProperty.call(EN, k)) EN[k] = String(dict[k]);
+      var en = EN[k];
+      if (!Object.prototype.hasOwnProperty.call(ES_FROM_EN, en)) ES_FROM_EN[en] = k;
+    });
+  };
   SNF.t = function (text) { return translateString(text, currentLang); };
   SNF.lang = function () { return currentLang; };
   SNF.langPref = function () { return langPref; };
@@ -1159,7 +1168,7 @@
       'border-radius:50%;background:rgba(15,30,53,.45);color:#fff;font-size:12px;line-height:20px;opacity:.82;cursor:pointer}',
       '.snf-fav[aria-pressed="true"]{color:#e6c98a}',
       '.snf-fav-mark{outline:1px solid #e6c98a;outline-offset:-1px}',
-      '#snf-panel{position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:2147483001;width:min(94vw,400px);max-height:calc(100vh - 76px);overflow:auto;',
+      '#snf-panel{box-sizing:border-box;position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:2147483001;width:min(94vw,400px);max-height:calc(100vh - 76px);overflow:auto;',
       'background:rgba(15,30,53,.95);color:#d4d9e4;border:1px solid rgba(230,201,138,.22);border-radius:14px;padding:12px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);',
       'font:15px Roboto,RedactionSquare,sans-serif;box-shadow:0 12px 36px rgba(0,0,0,.5)}',
       '#snf-panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,.1)}',

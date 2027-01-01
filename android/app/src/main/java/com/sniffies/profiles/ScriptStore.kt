@@ -154,7 +154,7 @@ object ScriptStore {
                     enabled = saved?.optBoolean("enabled", b.enabled) ?: b.enabled,
                     summary = saved?.optString("summary")?.takeIf { it.isNotBlank() } ?: meta.summary.orEmpty(),
                     description = saved?.optString("description")?.takeIf { it.isNotBlank() } ?: meta.description.orEmpty(),
-                    version = meta.version ?: "1.3.9",
+                    version = meta.version ?: "1.4.0",
                     bundled = true,
                     order = b.order,
                     edited = edited
@@ -167,6 +167,7 @@ object ScriptStore {
         disableFullSuite(context)
         migrate138(context)
         migrate139(context)
+        migrate140(context)
 
         if (!migrated) {
             val legacy = legacyFile(context)
@@ -299,7 +300,7 @@ object ScriptStore {
             it.code = code
             it.summary = meta.summary.orEmpty()
             it.description = meta.description.orEmpty()
-            it.version = meta.version ?: "1.3.9"
+            it.version = meta.version ?: "1.4.0"
             it.edited = false
             it.enabled = true
         }
@@ -475,6 +476,26 @@ object ScriptStore {
         prefs(context).edit().putBoolean("migrated139", true).apply()
     }
 
+    /** 1.4.0: cuentas, fotos y chat unificado. Conserva los scripts editados por el usuario. */
+    private fun migrate140(context: Context) {
+        if (prefs(context).getBoolean("migrated140", false)) return
+        val bundledById = bundledList(context).associateBy { it.id }
+        stored.filter { it.bundled && !it.edited }.forEach { s ->
+            bundledById[s.id]?.let { b ->
+                runCatching {
+                    val code = bundledCode(context, b.file)
+                    val meta = parseHeader(code)
+                    s.code = code
+                    s.summary = meta.summary ?: s.summary
+                    s.description = meta.description ?: s.description
+                    s.version = meta.version ?: s.version
+                }
+            }
+        }
+        persist(context)
+        prefs(context).edit().putBoolean("migrated140", true).apply()
+    }
+
     private fun disableFullSuite(context: Context) {
         if (prefs(context).getBoolean("imported135b", false)) return
         stored.firstOrNull { it.id == "import-full-suite" }?.let {
@@ -550,7 +571,7 @@ object ScriptStore {
             "  function del(k){ localStorage.removeItem(prefix+k); }\n" +
             "  function list(){ return Object.keys(localStorage).filter(function(k){return k.indexOf(prefix)===0;}).map(function(k){return k.slice(prefix.length);}); }\n" +
             "  function addStyle(css){ var s=document.createElement('style'); s.textContent=css; (document.head||document.documentElement).appendChild(s); return s; }\n" +
-            "  function xhr(d){ d=d||{}; var url=d.url; fetch(url,{method:d.method||'GET',headers:d.headers,body:d.data,credentials:'include'}).then(function(r){ return r.text().then(function(t){ if(d.onload) d.onload({status:r.status,responseText:t,response:t,finalUrl:r.url}); }); }).catch(function(e){ if(d.onerror) d.onerror(e); }); }\n" +
+            "  function xhr(d){ d=d||{}; var url=d.url; if((window.SNF&&SNF.api&&SNF.api.safeMode&&SNF.api.safeMode())||(window.SnfBridge&&SnfBridge.isSafeMode&&SnfBridge.isSafeMode())){ if(d.onerror)d.onerror(new Error('Safe mode')); return; } fetch(url,{method:d.method||'GET',headers:d.headers,body:d.data,credentials:'include'}).then(function(r){ return r.text().then(function(t){ if(d.onload) d.onload({status:r.status,responseText:t,response:t,finalUrl:r.url}); }); }).catch(function(e){ if(d.onerror) d.onerror(e); }); }\n" +
             "  var info={script:{name:" + name + ",version:ver},scriptHandler:'Sniffies Profiles',version:'1.3.8'};\n" +
             "  return {get:get,set:set,del:del,list:list,addStyle:addStyle,xhr:xhr,info:info};\n" +
             "}\n" +
@@ -561,9 +582,9 @@ object ScriptStore {
             "    var gm = gmApi();\n" +
             "    var store = imported ? scopedStorage() : window.localStorage;\n" +
             "    var GM = {getValue:function(k,d){return Promise.resolve(gm.get(k,d));},setValue:function(k,v){gm.set(k,v);return Promise.resolve();},deleteValue:function(k){gm.del(k);return Promise.resolve();},listValues:function(){return Promise.resolve(gm.list());},addStyle:function(c){return Promise.resolve(gm.addStyle(c));},xmlHttpRequest:gm.xhr,info:gm.info};\n" +
-            "    var fn = new Function('unsafeWindow','GM_getValue','GM_setValue','GM_deleteValue','GM_listValues','GM_addStyle','GM_xmlhttpRequest','GM_info','GM','localStorage', " + src + ");\n" +
+            "    var fn = new Function('unsafeWindow','GM_getValue','GM_setValue','GM_deleteValue','GM_listValues','GM_addStyle','GM_xmlhttpRequest','GM_info','GM','localStorage','fetch', " + src + ");\n" +
             "    window.__snfScripts[id] = ver;\n" +
-            "    fn(window, gm.get, gm.set, gm.del, gm.list, gm.addStyle, gm.xhr, gm.info, GM, store);\n" +
+            "    var scriptFetch=function(){ if((window.SNF&&SNF.api&&SNF.api.safeMode&&SNF.api.safeMode())||(window.SnfBridge&&SnfBridge.isSafeMode&&SnfBridge.isSafeMode())) return Promise.reject(new Error('Safe mode')); return window.fetch.apply(window,arguments); }; fn(window, gm.get, gm.set, gm.del, gm.list, gm.addStyle, gm.xhr, gm.info, GM, store, scriptFetch);\n" +
             "    delete window.__snfScriptErrors[id];\n" +
             "  } catch (e) {\n" +
             "    window.__snfScriptErrors[id] = String(e && e.message || e);\n" +

@@ -86,6 +86,10 @@
   }
 
   function searchAt(coords, force) {
+    if (needsPage(['/api/advanced-filter/search'])) {
+      showPagePeople();
+      return Promise.resolve();
+    }
     var key = coords.lat.toFixed(3) + ',' + coords.lng.toFixed(3);
     var c = SNF.api.cache;
     if (!force && c.nearby && c.nearbyKey === key && (Date.now() - c.nearbyAt) < LIST_TTL) {
@@ -112,6 +116,10 @@
       return r;
     }).then(function (r) {
       loading = false;
+      if (SNF.api.fallback && (fallbackResult(r) || needsPage(['/api/visitor/current/location', '/api/advanced-filter/search']))) {
+        showPagePeople();
+        return;
+      }
       if (!r.ok) {
         statusMsg = r.message || 'No se pudieron cargar los perfiles cercanos.';
         render();
@@ -124,6 +132,13 @@
         var p = SNF.api.normalizeProfile(entry);
         if (!p || !p.id || seen[p.id]) return;
         seen[p.id] = true;
+        if (!p.avatar && SNF.api.photos) {
+          var previousAvatar = SNF.api.photos.known(p.id, '');
+          if (previousAvatar) {
+            p.avatar = previousAvatar;
+            p.photos = [previousAvatar];
+          }
+        }
         SNF.api.rememberPerson(p);
         list.push(p);
       });
@@ -137,11 +152,35 @@
     });
   }
 
+  var nearPaths = ['/api/visitor/current/location', '/api/advanced-filter/search', '/api/user/full'];
+  function needsPage(paths) {
+    return !!(SNF.api.fallback && SNF.api.safeMode && (SNF.api.safeMode() || paths.some(function (p) {
+      return SNF.api.unavailable(p === '/api/visitor/current/location' ? 'GET' : 'POST', p);
+    })));
+  }
+  function fallbackResult(r) { return !!(r && (r.apiChanged || r.safeMode)); }
+  function showPagePeople() {
+    if (!SNF.api.fallback) return;
+    loading = false;
+    items = SNF.api.fallback.people();
+    shownCount = PAGE_SIZE;
+    statusMsg = 'Mostrando contenido de la página';
+    render();
+  }
+
   function loadList(useMapCenter, force) {
+    if (needsPage(useMapCenter ? ['/api/advanced-filter/search'] : ['/api/visitor/current/location', '/api/advanced-filter/search'])) {
+      showPagePeople();
+      return Promise.resolve();
+    }
     loading = true;
     statusMsg = 'Consultando ubicación…';
     render();
     getCoords(useMapCenter).then(function (res) {
+      if (SNF.api.fallback && (fallbackResult(res) || needsPage(['/api/visitor/current/location']) && !useMapCenter)) {
+        showPagePeople();
+        return;
+      }
       if (!res.ok) {
         loading = false;
         statusMsg = res.message || 'No se pudo obtener ubicación.';
@@ -153,12 +192,21 @@
     });
   }
 
+  function mergePhotos(profile, full) {
+    return SNF.api.photos ? SNF.api.photos.merge(profile, full) : Object.assign({}, profile, full);
+  }
+
   function openDetail(profile) {
     detailProfile = profile;
     detailErr = '';
+    if (needsPage(['/api/user/full'])) {
+      detailLoading = false;
+      render();
+      return;
+    }
     var cached = SNF.api.cache.profiles[profile.id];
     if (cached && (Date.now() - cached.at) < PROF_TTL) {
-      detailProfile = Object.assign({}, profile, cached.data, { distance: profile.distance != null ? profile.distance : cached.data.distance });
+      detailProfile = Object.assign(mergePhotos(profile, cached.data), { distance: profile.distance != null ? profile.distance : cached.data.distance });
       detailLoading = false;
       render();
       return;
@@ -166,6 +214,15 @@
     detailLoading = true;
     render();
     SNF.api.request('POST', '/api/user/full', { body: { userId: profile.id } }).then(function (r) {
+      if (needsPage(['/api/user/full']) || fallbackResult(r)) {
+        detailLoading = false;
+        if (detailProfile && detailProfile.id === profile.id) {
+          detailProfile = profile;
+          detailErr = '';
+          render();
+        }
+        return;
+      }
       detailLoading = false;
       if (!detailProfile || detailProfile.id !== profile.id) return;
       if (r.ok && r.data) {
@@ -173,7 +230,7 @@
         if (full) {
           SNF.api.rememberPerson(full);
           SNF.api.cache.profiles[profile.id] = { data: full, at: Date.now() };
-          detailProfile = Object.assign({}, profile, full, { distance: profile.distance != null ? profile.distance : full.distance });
+          detailProfile = Object.assign(mergePhotos(profile, full), { distance: profile.distance != null ? profile.distance : full.distance });
         }
       } else {
         detailErr = r.message || 'No se pudo cargar la ficha completa. Mostrando resumen.';
@@ -247,15 +304,23 @@
       box.appendChild(er);
     }
 
-    if (p.photos && p.photos.length) {
+    if ((p.photos && p.photos.length) || (SNF.api.photos && p.id)) {
       var gal = document.createElement('div');
       gal.className = 'snf-nb-gallery';
-      p.photos.forEach(function (src) {
-        var img = document.createElement('img');
-        img.src = src;
-        img.alt = p.name;
-        img.loading = 'lazy';
-        gal.appendChild(img);
+      var galleryPhotos = (p.photos && p.photos.length) ? p.photos : (p.avatar ? [p.avatar] : ['']);
+      galleryPhotos.forEach(function (src, index) {
+        if (SNF.api.photos) {
+          var frame = document.createElement('div');
+          frame.className = 'snf-photo-gallery-item';
+          gal.appendChild(frame);
+          SNF.api.photos.render(frame, p.id, src, { gallery: true, index: index });
+        } else {
+          var img = document.createElement('img');
+          img.src = src;
+          img.alt = p.name;
+          img.loading = 'lazy';
+          gal.appendChild(img);
+        }
       });
       box.appendChild(gal);
     }
@@ -335,6 +400,10 @@
   }
 
   function render() {
+    renderNearby();
+    if (SNF.api.fallback) SNF.api.fallback.notice(document.getElementById('snf-nearby-sheet'), nearPaths);
+  }
+  function renderNearby() {
     var sheet = document.getElementById('snf-nearby-sheet');
     if (!sheet) return;
     var title = sheet.querySelector('#snf-nb-title');
@@ -386,7 +455,8 @@
 
       var ph = document.createElement('div');
       ph.className = 'snf-nb-photo';
-      if (p.avatar) ph.style.backgroundImage = 'url("' + String(p.avatar).replace(/"/g, '') + '")';
+      if (SNF.api.photos) SNF.api.photos.render(ph, p.id, p.avatar);
+      else if (p.avatar) ph.style.backgroundImage = 'url("' + String(p.avatar).replace(/"/g, '') + '")';
       if (p.online) {
         var dot = document.createElement('span');
         dot.className = 'snf-nb-dot';
@@ -513,6 +583,19 @@
     SNF.registerSheet('nearby', onBack);
     loadList(false, false);
   }
+
+  if (SNF.api.onHealth) SNF.api.onHealth(function () {
+    if (!document.getElementById('snf-nearby-sheet')) return;
+    if (needsPage(['/api/visitor/current/location', '/api/advanced-filter/search'])) {
+      if (detailProfile) {
+        detailLoading = false;
+        items = SNF.api.fallback.people();
+        render();
+      } else showPagePeople();
+    } else if (SNF.api.safeMode && !SNF.api.safeMode() && !needsPage(nearPaths) && statusMsg === 'Mostrando contenido de la página') {
+      loadList(false, true);
+    } else render();
+  });
 
   SNF.addPanelItem('Cercanos', openSheet, { id: 'nearby', top: true, accent: true });
   SNF.nearby = { open: openSheet, close: closeSheet };

@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https://*.sniffiesassets.com https://sniffiesassets.com data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Chat unificado</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07101e;color:#d4d9e4;font-family:Roboto,sans-serif}
+[hidden]{display:none!important}
+button,input{font:inherit}
+button{cursor:pointer;color:inherit}
+#app{height:100%;display:flex;flex-direction:column;min-width:0}
+header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid rgba(230,201,138,.22);flex:none}
+header h1{font-size:17px;color:#e6c98a;margin:0;flex:1;min-width:0;overflow-wrap:anywhere}
+.btn{min-height:40px;border:1px solid rgba(255,255,255,.18);background:#0f1e35;border-radius:9px;padding:7px 11px;font-size:13px}
+.btn.gold{border-color:rgba(230,201,138,.55);color:#e6c98a;background:#252b32}
+.btn:disabled{opacity:.5;cursor:default}
+#close{min-width:40px;font-size:21px;padding:2px 8px}
+.toolbar{padding:8px 12px;border-bottom:1px solid rgba(255,255,255,.09);display:flex;flex-direction:column;gap:8px;flex:none}
+#search{width:100%;min-height:40px;border-radius:9px;border:1px solid rgba(255,255,255,.16);background:#0f1e35;color:#fff;padding:7px 10px;font-size:14px}
+#filters{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.chip{flex:none;display:flex;align-items:center;gap:6px;min-height:34px;border-radius:18px;border:1px solid rgba(255,255,255,.18);background:#0f1e35;padding:5px 10px;font-size:12px;max-width:220px}
+.chip[aria-pressed=true]{background:#263b5c;border-color:#e6c98a}
+.chip span.name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--account,#4b84e6);flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.25)}
+#status{padding:6px 12px;font-size:12px;color:#aebcd0;flex:none;max-height:25%;overflow:auto}
+#status:empty{display:none}
+.warning{color:#ffcc00;overflow-wrap:anywhere}
+#content{flex:1;min-height:0;display:flex;min-width:0}
+#side{width:100%;min-width:0;overflow:auto;padding:8px;display:flex;flex-direction:column;gap:7px}
+#thread{display:none;width:100%;min-width:0;flex-direction:column;min-height:0}
+#content.show-thread #side{display:none}
+#content.show-thread #thread{display:flex}
+.conv{width:100%;display:flex;align-items:center;gap:9px;text-align:left;background:#0f1e35;border:1px solid rgba(255,255,255,.1);border-left:4px solid var(--account);border-radius:10px;padding:9px;flex:none;min-width:0}
+.conv.selected{background:#1b304e;border-color:#e6c98a;border-left-color:var(--account)}
+.avatar{width:42px;height:42px;border-radius:50%;flex:none;overflow:hidden;background:#07101e;border:2px solid var(--account);display:flex;align-items:center;justify-content:center;position:relative;color:#e6c98a}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.avatar.nsfw img{filter:blur(10px);transform:scale(1.15)}
+.info{flex:1;min-width:0}
+.line{display:flex;align-items:center;gap:6px;min-width:0}
+.contact{font-size:14px;color:#fff;font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.time{font-size:11px;color:#aebcd0;flex:none}
+.preview{font-size:12px;color:#b6c2d4;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.line2{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:5px}
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:#fff;min-width:0}
+.tag .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.unread{flex:none;background:#e6c98a;color:#07101e;border-radius:12px;min-width:20px;padding:2px 6px;text-align:center;font-size:11px;font-weight:700}
+#thread-head{padding:10px 12px;border-bottom:3px solid var(--account);background:#0f1e35;flex:none;display:flex;align-items:center;gap:8px}
+#thread-head .titles{flex:1;min-width:0;overflow-wrap:anywhere}
+#thread-title{font-size:16px;color:#fff;font-weight:600}
+#thread-account{display:flex;align-items:center;gap:6px;font-size:13px;margin-top:4px;color:#e0e5ef}
+#back{flex:none}
+#messages{flex:1;min-height:0;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:9px}
+.msg{max-width:84%;padding:8px 11px;border-radius:12px;font-size:14px;line-height:1.35;align-self:flex-start;background:#18263b;border:1px solid rgba(255,255,255,.12);color:#eef2f8;flex:none;min-width:0}
+.msg.sent{align-self:flex-end;background:var(--account,#245eb5);border-color:rgba(255,255,255,.28);color:#fff;border-bottom-right-radius:4px}
+.msg.received{border-bottom-left-radius:4px}
+.msg .who{font-size:11px;font-weight:600;opacity:.9;margin-bottom:3px;overflow-wrap:anywhere}
+.msg .body{white-space:pre-wrap;overflow-wrap:anywhere}
+.msg img{display:block;max-width:100%;max-height:240px;border-radius:8px;margin-bottom:4px}
+.msg .time{color:inherit;opacity:.8;text-align:right;font-size:10px;margin-top:4px}
+footer{padding:9px 12px;border-top:1px solid rgba(255,255,255,.1);display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex:none;background:#0b1729}
+footer p{margin:0;flex:1;min-width:120px;font-size:12px;color:#bdc8d9}
+.empty{padding:18px 10px;text-align:center;color:#aebcd0;font-size:13px;line-height:1.5}
+#consent{padding:24px 18px;max-width:480px;margin:auto;line-height:1.55}
+#consent h2{color:#e6c98a;font-size:19px;margin:0 0 12px}
+#consent .btn{width:100%;margin-top:12px;min-height:46px}
+#disable{font-size:11px;min-height:36px;padding:5px 8px}
+@media(min-width:600px){
+ #side{display:flex!important;width:38%;min-width:250px;max-width:420px;flex:none;border-right:1px solid rgba(255,255,255,.12)}
+ #thread{display:flex!important;flex:1}
+ #back{display:none}
+}
+@media(max-height:480px){
+ header{padding:5px 10px}
+ .toolbar{padding:5px 10px;gap:5px}
+ .btn{min-height:34px}
+ #search{min-height:34px;padding:4px 8px}
+ #consent{padding:10px 18px}
+ footer{padding:5px 10px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+ <h1 id="title"></h1>
+ <button id="disable" class="btn" hidden></button>
+ <button id="refresh" class="btn" hidden></button>
+ <button id="close" class="btn" type="button">×</button>
+</header>
+<section id="consent" hidden><h2 id="consent-title"></h2><div id="consent-text"></div><button id="enable" class="btn gold"></button></section>
+<div class="toolbar" id="toolbar" hidden><input id="search" type="search"><div id="filters"></div></div>
+<div id="status" role="status" aria-live="polite"></div>
+<main id="content" hidden>
+ <section id="side"></section>
+ <section id="thread">
+   <div id="thread-head"><button id="back" class="btn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="display:block"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button><div class="titles"><div id="thread-title"></div><div id="thread-account"></div></div></div>
+   <div id="messages"></div>
+   <footer><p id="readonly"></p><button id="open-account" class="btn gold"></button></footer>
+ </section>
+</main>
+</div>
+<script>
+(function(){
+'use strict';
+var D={
+'Chat unificado':'Unified chat',
+'Actualizar':'Refresh',
+'Cerrar':'Close',
+'Desactivar':'Turn off',
+'Todas tus conversaciones en un solo lugar':'All your conversations in one place',
+'El chat unificado está desactivado. Al activarlo, la app leerá las conversaciones de todas tus cuentas guardadas y las mostrará aquí, sin mezclar los mensajes entre cuentas.':'Unified chat is off. When you turn it on, the app will read conversations from all your saved accounts and show them here, without mixing messages between accounts.',
+'Activar chat unificado':'Turn on unified chat',
+'Buscar conversaciones…':'Search conversations…',
+'Todas':'All',
+'Cargando conversaciones…':'Loading conversations…',
+'Cargando mensajes…':'Loading messages…',
+'Sin conversaciones.':'No conversations.',
+'Elige una conversación.':'Choose a conversation.',
+'Volver':'Back',
+'Cuenta:':'Account:',
+'Tú':'You',
+'Sin mensajes cargados.':'No messages loaded.',
+'Cargar anteriores':'Load earlier messages',
+'Solo lectura · no marca mensajes como leídos':'Read-only · does not mark messages as read',
+'Abrir en esta cuenta':'Open in this account',
+'No se pudo leer esta cuenta.':'Could not read this account.',
+'La solicitud tardó demasiado. Inténtalo de nuevo.':'The request timed out. Try again.',
+'Foto':'Photo',
+'no leídos':'unread',
+'Los scripts están desactivados en esta cuenta.':'Scripts are disabled for this account.',
+'Sin mensaje':'No message'
+};
+var lang=/^en/i.test(navigator.language||'')?'en':'es';
+function T(s){return lang==='en'&&Object.prototype.hasOwnProperty.call(D,s)?D[s]:s;}
+function $(id){return document.getElementById(id);}
+function E(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=String(text);return e;}
+var seq=0,pending={};
+var accounts=[],enabled=false,filter='all',query='',selected=null,messages=[],loading=false,threadLoading=false,olderBusy=false,hasOlder=false;
+var inboxes={},errors={},generation=0,threadSeq=0;
+
+function request(op,args){
+ return new Promise(function(resolve){
+   var id=String(++seq);
+   var m=Object.assign({requestId:id,op:op},args||{});
+   var timer=setTimeout(function(){delete pending[id];resolve({ok:false,message:T('La solicitud tardó demasiado. Inténtalo de nuevo.')});},180000);
+   pending[id]=function(data){clearTimeout(timer);resolve(data||{});};
+   try{window.SnfInbox.postMessage(JSON.stringify(m));}
+   catch(e){clearTimeout(timer);delete pending[id];resolve({ok:false,message:T('No se pudo leer esta cuenta.')});}
+ });
+}
+window.SnfInbox.onmessage=function(e){
+ var m;try{m=JSON.parse(e.data);}catch(_){return;}
+ var fn=pending[m.requestId];
+ if(fn){delete pending[m.requestId];fn(m.data);}
+};
+
+function account(id){return accounts.filter(function(a){return a.id===id;})[0]||{id:id,name:'',color:'#4b84e6'};}
+function key(c){return c.sessionId+'\u0000'+c.conversationId;}
+function time(ms){
+ if(!ms)return '';
+ var d=new Date(Number(ms));
+ if(isNaN(d.getTime()))return '';
+ var now=new Date();
+ try{
+  if(d.toDateString()===now.toDateString())return d.toLocaleTimeString(lang,{hour:'2-digit',minute:'2-digit'});
+  return d.toLocaleDateString(lang,{day:'2-digit',month:'short'});
+ }catch(e){return '';}
+}
+function unread(a){
+ var n=0;(inboxes[a.id]||[]).forEach(function(c){n+=Number(c.unread)||0;});return n;
+}
+function all(){
+ var out=[];
+ accounts.forEach(function(a){(inboxes[a.id]||[]).forEach(function(c){out.push(c);});});
+ return out.sort(function(a,b){return (b.lastAt||0)-(a.lastAt||0);});
+}
+function tag(a){
+ var t=E('span','tag');var d=E('span','dot');d.style.setProperty('--account',a.color);
+ t.appendChild(d);t.appendChild(E('span','name',a.name));return t;
+}
+function badge(n){var b=E('span','unread',n);b.title=n+' '+T('no leídos');return b;}
+
+function labels(){
+ document.documentElement.lang=lang;
+ document.title=T('Chat unificado');
+ $('title').textContent=T('Chat unificado');
+ $('close').setAttribute('aria-label',T('Cerrar'));
+ $('refresh').textContent=T('Actualizar');
+ $('disable').textContent=T('Desactivar');
+ $('consent-title').textContent=T('Todas tus conversaciones en un solo lugar');
+ $('consent-text').textContent=T('El chat unificado está desactivado. Al activarlo, la app leerá las conversaciones de todas tus cuentas guardadas y las mostrará aquí, sin mezclar los mensajes entre cuentas.');
+ $('enable').textContent=T('Activar chat unificado');
+ $('search').placeholder=T('Buscar conversaciones…');
+ $('search').setAttribute('aria-label',T('Buscar conversaciones…'));
+ $('back').setAttribute('aria-label',T('Volver'));
+ $('readonly').textContent=T('Solo lectura · no marca mensajes como leídos');
+ $('open-account').textContent=T('Abrir en esta cuenta');
+}
+function render(){
+ labels();
+ $('consent').hidden=enabled;
+ $('toolbar').hidden=!enabled;
+ $('content').hidden=!enabled;
+ $('refresh').hidden=!enabled;
+ $('disable').hidden=!enabled;
+ $('refresh').disabled=loading;
+ if(!enabled){$('status').textContent='';return;}
+ var f=$('filters');f.textContent='';
+ function chip(id,label,color,n){
+   var b=E('button','chip');b.type='button';b.dataset.filter=id;
+   b.setAttribute('aria-pressed',filter===id?'true':'false');
+   if(color){var d=E('span','dot');d.style.setProperty('--account',color);b.appendChild(d);}
+   b.appendChild(E('span','name',label));if(n)b.appendChild(badge(n));
+   b.onclick=function(){filter=id;render();};f.appendChild(b);
+ }
+ var total=0;accounts.forEach(function(a){total+=unread(a);});
+ chip('all',T('Todas'),'',total);
+ accounts.forEach(function(a){chip(a.id,a.name,a.color,unread(a));});
+
+ var side=$('side'),scroll=side.scrollTop;side.textContent='';
+ var list=all().filter(function(c){
+   if(filter!=='all'&&c.sessionId!==filter)return false;
+   if(!query)return true;
+   return (c.name+' '+c.preview+' '+account(c.sessionId).name).toLowerCase().indexOf(query)>=0;
+ });
+ list.forEach(function(c){
+   var a=account(c.sessionId);
+   var b=E('button','conv'+(selected&&key(selected)===key(c)?' selected':''));b.type='button';
+   b.style.setProperty('--account',a.color);
+   b.dataset.sessionId=c.sessionId;b.dataset.conversationId=c.conversationId;
+   var av=E('span','avatar');av.textContent=(Array.from(c.name||'?')[0]||'?').toUpperCase();
+   if(c.avatar){
+     var img=E('img');img.alt='';img.referrerPolicy='no-referrer';img.loading='lazy';img.src=c.avatar;
+     if(/#snf-nsfw$/.test(c.avatar))av.classList.add('nsfw');
+     img.onerror=function(){img.remove();};av.appendChild(img);
+   }
+   b.appendChild(av);
+   var info=E('span','info');
+   var line=E('span','line');line.appendChild(E('span','contact',c.name));line.appendChild(E('span','time',time(c.lastAt)));info.appendChild(line);
+   var prev=E('span','preview',(c.mine?T('Tú')+': ':'')+(c.preview||T('Sin mensaje')));prev.style.display='block';info.appendChild(prev);
+   var l2=E('span','line2');l2.appendChild(tag(a));if(c.unread)l2.appendChild(badge(c.unread));info.appendChild(l2);
+   b.appendChild(info);
+   b.onclick=function(){openThread(c,false);};
+   side.appendChild(b);
+ });
+ if(!list.length)side.appendChild(E('div','empty',loading?T('Cargando conversaciones…'):T('Sin conversaciones.')));
+ side.scrollTop=scroll;
+ $('content').classList.toggle('show-thread',!!selected);
+ renderThreadHeader();
+}
+
+function renderThreadHeader(){
+ var h=$('thread-head');
+ $('thread-account').textContent='';
+ $('open-account').hidden=!selected;
+ if(!selected){$('thread-title').textContent='';return;}
+ var a=account(selected.sessionId);
+ $('thread').style.setProperty('--account',a.color);
+ $('thread-title').textContent=selected.name;
+ var d=E('span','dot');d.style.setProperty('--account',a.color);
+ $('thread-account').appendChild(d);
+ $('thread-account').appendChild(E('span','',T('Cuenta:')+' '+a.name));
+ h.hidden=false;
+}
+
+var threadError='';
+function renderMessages(mode){
+ var box=$('messages'),oldHeight=box.scrollHeight,oldTop=box.scrollTop;
+ box.textContent='';
+ if(!selected){box.appendChild(E('div','empty',T('Elige una conversación.')));return;}
+ var a=account(selected.sessionId);
+ if(hasOlder&&messages.length&&!threadLoading){
+   var more=E('button','btn',olderBusy?T('Cargando mensajes…'):T('Cargar anteriores'));more.type='button';more.disabled=olderBusy;
+   more.onclick=function(){loadOlder();};box.appendChild(more);
+ }
+ messages.forEach(function(m){
+   var b=E('div','msg '+(m.mine?'sent':'received'));
+   b.appendChild(E('div','who',m.mine?T('Tú')+' · '+a.name:selected.name));
+   if(m.photo){var img=E('img');img.alt=T('Foto');img.loading='lazy';img.referrerPolicy='no-referrer';img.src=m.photo;b.appendChild(img);}
+   if(m.text)b.appendChild(E('div','body',m.text));
+   if(m.at)b.appendChild(E('div','time',time(m.at)));
+   box.appendChild(b);
+ });
+ if(threadLoading)box.appendChild(E('div','empty',T('Cargando mensajes…')));
+ else if(threadError)box.appendChild(E('div','empty warning',threadError));
+ else if(!messages.length)box.appendChild(E('div','empty',T('Sin mensajes cargados.')));
+ if(mode==='older')box.scrollTop=oldTop+(box.scrollHeight-oldHeight);
+ else if(mode==='bottom')box.scrollTop=box.scrollHeight;
+ else box.scrollTop=oldTop;
+}
+
+function status(extra){
+ var s=$('status');s.textContent='';
+ if(loading)s.appendChild(E('div','',T('Cargando conversaciones…')));
+ accounts.forEach(function(a){if(errors[a.id])s.appendChild(E('div','warning',a.name+': '+errors[a.id]));});
+ if(extra)s.appendChild(E('div','',extra));
+}
+function accept(a){
+ if(typeof a.enabled==='boolean')enabled=a.enabled;
+ if(a.lang)lang=a.lang;
+ if(Array.isArray(a.accounts))accounts=a.accounts;
+}
+function merge(sessionId,data){
+ inboxes[sessionId]=(data&&data.conversations||[]).map(function(c){return Object.assign({},c,{sessionId:sessionId});});
+}
+async function refresh(manual){
+ if(!enabled||loading)return;
+ loading=true;errors={};var g=++generation;var notices=[];
+ var a=await request('accounts');
+ if(g!==generation)return;
+ accept(a);
+ if(!enabled){loading=false;render();return;}
+ render();status();
+ for(var i=0;i<accounts.length;i++){
+   var acc=accounts[i];
+   if(!acc.available){errors[acc.id]=T('Los scripts están desactivados en esta cuenta.');continue;}
+   var r=await request('inbox',{sessionId:acc.id,manual:!!manual});
+   if(g!==generation||!enabled)return;
+   if(r.ok){merge(acc.id,r);if(r.notice&&notices.indexOf(r.notice)<0)notices.push(r.notice);}
+   else{
+     errors[acc.id]=r.message||T('No se pudo leer esta cuenta.');
+     if(r.previous)merge(acc.id,r.previous);
+   }
+   render();status(notices.join(' '));
+ }
+ loading=false;render();status(notices.join(' '));
+}
+async function openThread(c,manual){
+ var seq=++threadSeq;
+ var same=selected&&key(selected)===key(c);
+ selected=c;olderBusy=false;threadError='';
+ if(!same){messages=[];hasOlder=false;}
+ threadLoading=true;render();renderMessages(same?'keep':'bottom');
+ var r=await request('conversation',{sessionId:c.sessionId,conversationId:c.conversationId,manual:!!manual});
+ if(seq!==threadSeq)return;
+ threadLoading=false;
+ if(r.ok){messages=r.messages||[];hasOlder=messages.length>0;if(r.notice)status(r.notice);}
+ else{threadError=r.message||T('No se pudo leer esta cuenta.');if(r.previous)messages=r.previous.messages||[];}
+ renderMessages('bottom');
+}
+async function loadOlder(){
+ if(!selected||olderBusy||!messages.length)return;
+ var c=selected,seq=threadSeq;
+ olderBusy=true;renderMessages('keep');
+ var r=await request('conversation',{sessionId:c.sessionId,conversationId:c.conversationId,cursor:messages[0].id});
+ if(seq!==threadSeq)return;
+ olderBusy=false;
+ if(r.ok){
+   var seen={},added=0;
+   messages.forEach(function(m,i){seen[m.id||('x'+m.at+':'+m.text)]=true;});
+   var older=(r.messages||[]).filter(function(m){var k=m.id||('x'+m.at+':'+m.text);if(seen[k])return false;seen[k]=true;added++;return true;});
+   messages=older.concat(messages).sort(function(a,b){return (a.at||0)-(b.at||0);});
+   hasOlder=added>0;
+ }else{status(r.message||T('No se pudo leer esta cuenta.'));}
+ renderMessages('older');
+}
+function reset(){
+ generation++;threadSeq++;inboxes={};errors={};selected=null;messages=[];loading=false;threadLoading=false;
+ enabled=false;render();renderMessages('keep');
+}
+$('close').onclick=function(){request('close');};
+$('refresh').onclick=async function(){
+ if(loading)return;
+ await refresh(true);
+};
+$('search').oninput=function(){query=$('search').value.trim().toLowerCase();render();};
+$('back').onclick=function(){selected=null;threadSeq++;render();renderMessages('keep');};
+$('enable').onclick=async function(){
+ $('enable').disabled=true;
+ var a=await request('enable');
+ $('enable').disabled=false;accept(a);render();
+ if(enabled)refresh(false);
+};
+$('disable').onclick=async function(){
+ var a=await request('disable');
+ reset();accept(a);render();
+};
+$('open-account').onclick=function(){
+ if(selected)request('openConversation',{sessionId:selected.sessionId,conversationId:selected.conversationId});
+};
+window.unifiedBack=function(){
+ if(selected&&window.innerWidth<600){$('back').click();return true;}
+ return false;
+};
+labels();renderMessages('keep');
+request('accounts').then(function(a){accept(a);render();if(enabled)refresh(false);});
+})();
+</script>
+</body>
+</html>

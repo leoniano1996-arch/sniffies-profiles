@@ -37,6 +37,16 @@ class SessionWebViewFactory(
 
     fun webViewFor(session: Session): WebView = live.getOrPut(session.id) { build(session) }
 
+    fun existing(id: String): WebView? = live[id]
+
+    fun discardTemporary(id: String, web: WebView) {
+        if (live[id] !== web) return
+        live.remove(id)
+        injectors.remove(id)
+        (web.parent as? ViewGroup)?.removeView(web)
+        web.destroy()
+    }
+
     fun liveViews(): List<Pair<String, WebView>> = live.map { it.key to it.value }
 
     @SuppressLint("SetJavaScriptEnabled")

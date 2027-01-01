@@ -64,7 +64,7 @@ class DiagActivity : AppCompatActivity() {
     private fun renderBase() {
         val pkg = runCatching { WebViewCompat.getCurrentWebViewPackage(this) }.getOrNull()
         val sb = StringBuilder()
-        sb.append("Sniffies Profiles 1.3.9\n")
+        sb.append("Sniffies Profiles 1.4.0\n")
         sb.append("WebView: ").append(pkg?.packageName ?: "?").append(" ").append(pkg?.versionName ?: "?").append('\n')
         sb.append("MULTI_PROFILE: ").append(WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)).append('\n')
         sb.append("DOCUMENT_START_SCRIPT: ").append(WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)).append('\n')

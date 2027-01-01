@@ -36,6 +36,10 @@ object UiLang {
     fun t(context: Context, es: String, en: String): String = if (isEnglish(context)) en else es
 
     private val scriptEn = mapOf(
+        "Chat unificado" to "Unified chat",
+        "Muestra juntas las conversaciones de todas las cuentas, solo en Android y si decides activarlo." to "Shows conversations from all accounts together, on Android only and if you choose to turn it on.",
+        "Cuentas" to "Accounts",
+        "Muestra la cuenta activa en el panel del logo y permite cambiar, agregar y administrar cuentas." to "Shows the active account in the logo panel and lets you switch, add, and manage accounts.",
         "Núcleo" to "Core",
         "API compartida" to "Shared API",
         "Fijados y notas" to "Pins and notes",

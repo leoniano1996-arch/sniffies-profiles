@@ -2,7 +2,7 @@
 // @name         Bandeja rápida
 // @summary      Bandeja de entrada y lectura rápida de mensajes en modo solo lectura.
 // @description  Añade «Bandeja rápida» al panel del logo. Consulta POST /api/authenticate/current, GET /api/v2/post-authentication/chat-data y GET /api/messages con paginación por earliestLoadedMessageId. Nunca marca mensajes como leídos ni envía mensajes. Alimenta con IDs, nombres y fotos reales a Chateados, Fijados, Favoritos y Archivo. Depende de Núcleo y API compartida.
-// @version      1.3.8
+// @version      1.4.0
 // ==/UserScript==
 (function () {
   'use strict';
@@ -49,12 +49,41 @@
       '.snf-ib-badge{background:#e6c98a;color:#07101e;font-size:11px;font-weight:700;border-radius:999px;padding:2px 7px;flex-shrink:0}',
       '.snf-ib-ro{font-size:12px;color:#e6c98a;background:rgba(230,201,138,.09);border:1px solid rgba(230,201,138,.28);border-radius:8px;padding:6px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}',
       '.snf-ib-msgs{display:flex;flex-direction:column;gap:8px;padding:6px 0}',
-      '.snf-ib-msg{max-width:84%;padding:8px 11px;border-radius:12px;font-size:14px;line-height:1.35;white-space:pre-wrap;word-break:break-word;align-self:flex-start;background:rgba(15,30,53,.95);border:1px solid rgba(255,255,255,.1)}',
-      '.snf-ib-msg.snf-mine{align-self:flex-end;background:rgba(230,201,138,.16);border-color:rgba(230,201,138,.35);color:#fff}',
+      '.snf-ib-msg{box-sizing:border-box;max-width:84%;padding:8px 11px;border-radius:12px;border-bottom-left-radius:4px;font-size:14px;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere;align-self:flex-start;background:#18263b;border:1px solid rgba(255,255,255,.12);color:#eef2f8}',
+      '.snf-ib-msg.snf-mine{align-self:flex-end;background:var(--snf-ib-account,#4b84e6);border-color:rgba(255,255,255,.28);border-bottom-left-radius:12px;border-bottom-right-radius:4px;color:#fff}',
+      '.snf-ib-who{font-size:11px;font-weight:600;opacity:.9;margin-bottom:3px;overflow-wrap:anywhere}',
+      '.snf-ib-account{display:flex;align-items:center;gap:7px;padding:8px 12px;border-bottom:3px solid var(--snf-ib-account,#4b84e6);background:#0f1e35;color:#e0e5ef;font-size:13px;flex-shrink:0;overflow-wrap:anywhere}',
+      '.snf-ib-account-dot{width:9px;height:9px;border-radius:50%;background:var(--snf-ib-account,#4b84e6);flex:none}',
       '.snf-ib-msg img{max-width:220px;max-height:220px;border-radius:8px;display:block;margin-bottom:4px;object-fit:cover}',
-      '.snf-ib-mtime{font-size:10px;color:#aebcd0;margin-top:3px;text-align:right}'
+      '.snf-ib-mtime{font-size:10px;color:inherit;opacity:.8;margin-top:3px;text-align:right}'
     ].join('');
     (document.head || document.documentElement).appendChild(st);
+  }
+
+  if (SNF.addTranslations) SNF.addTranslations({
+    'Cuenta:': 'Account:',
+    'Tú': 'You',
+    'Cuenta activa': 'Active account'
+  });
+  function langT(es, en) {
+    return SNF.lang && SNF.lang() === 'en' ? en : es;
+  }
+  function currentAccount() {
+    var name = '';
+    var color = '#4b84e6';
+    try {
+      if (SNF.accounts && SNF.accounts.current) name = SNF.accounts.current().name || '';
+      if (!window.__SNF_IOS_BUNDLE__ && SNF.bridge && SNF.bridge.getActive) {
+        var active = JSON.parse(SNF.bridge.getActive() || '{}');
+        var id = SNF.bridge.sessionId ? SNF.bridge.sessionId() : active.id;
+        var list = JSON.parse(SNF.bridge.listSessions());
+        var palette = ['#4b84e6','#a855c7','#238f83','#c9653c','#b84f78','#527d32'];
+        for (var i = 0; i < list.length; i++) {
+          if (list[i].id === id) { name = list[i].label || name; color = palette[i % palette.length]; }
+        }
+      }
+    } catch (e) {}
+    return { name: name || langT('Cuenta activa', 'Active account'), color: color };
   }
 
   function fmtTime(ms) {
@@ -112,11 +141,41 @@
 
   SNF.api.onResponse(function (ev) {
     if (ev.path === '/api/v2/post-authentication/chat-data' && ev.data) {
+      if (fb(inboxPaths)) return;
       applyInboxPayload(ev.data);
     }
   });
 
+  function fb(paths) {
+    if (!SNF.api || !SNF.api.fallback) return false;
+    if (SNF.api.safeMode()) return true;
+    return paths.some(function (p) {
+      return SNF.api.unavailable(p === '/api/authenticate/current' ? 'POST' : 'GET', p);
+    });
+  }
+  function usePage(r) {
+    return !!(SNF.api.fallback && r && (r.apiChanged || r.safeMode));
+  }
+  function inboxFromPage() {
+    loading = false;
+    conversations = SNF.api.fallback.conversations();
+    statusMsg = 'Mostrando contenido de la página';
+    render();
+  }
+  function threadFromPage(convo) {
+    threadLoading = false;
+    threadErr = '';
+    var page = SNF.api.fallback.messages(convo);
+    var cached = !SNF.api.safeMode() && SNF.api.cache.threads[convo.conversationId];
+    // Prefer what is currently visible; retain previously loaded messages only if the page has none.
+    threadMsgs = page.length ? page : (cached ? cached.messages.slice() : []);
+    hasMoreOlder = false;
+    render();
+  }
+  var inboxPaths = ['/api/authenticate/current', '/api/v2/post-authentication/chat-data'];
+
   function loadInbox(force) {
+    if (fb(inboxPaths)) { inboxFromPage(); return; }
     var c = SNF.api.cache;
     if (c.inbox) {
       applyInboxPayload(c.inbox);
@@ -126,6 +185,7 @@
     statusMsg = conversations.length ? 'Actualizando…' : 'Cargando bandeja…';
     render();
     SNF.api.ensureAuth(false).then(function (auth) {
+      if (usePage(auth) || fb(inboxPaths)) { inboxFromPage(); return; }
       if (!auth.ok) {
         loading = false;
         statusMsg = auth.message || 'Inicia sesión en Sniffies.';
@@ -134,6 +194,7 @@
       }
       SNF.api.request('GET', '/api/v2/post-authentication/chat-data').then(function (r) {
         loading = false;
+        if (usePage(r) || fb(inboxPaths)) { inboxFromPage(); return; }
         if (!r.ok) {
           statusMsg = r.message || 'No se pudo cargar la bandeja.';
           render();
@@ -155,6 +216,13 @@
 
   function fetchThread(convo, earliestId, force) {
     var key = convo.conversationId;
+    if (convo.fromPage || fb(inboxPaths.concat(['/api/messages']))) {
+      if (convo.fromPage && !fb(inboxPaths)) {
+        // A conversation read from the page has no API conversation ID.
+        if (SNF.api.fallback) { threadFromPage(convo); return; }
+      }
+      if (fb(inboxPaths.concat(['/api/messages']))) { threadFromPage(convo); return; }
+    }
     var cached = SNF.api.cache.threads[key];
     if (!earliestId && !force && cached && (Date.now() - cached.at) < THREAD_TTL) {
       threadMsgs = cached.messages.slice();
@@ -171,6 +239,7 @@
     SNF.api.request('GET', '/api/messages', { query: q }).then(function (r) {
       threadLoading = false;
       if (!activeConvo || activeConvo.conversationId !== key) return;
+      if (usePage(r) || fb(['/api/messages'])) { threadFromPage(convo); return; }
       if (!r.ok) {
         threadErr = r.message || 'No se pudieron cargar los mensajes.';
         render();
@@ -232,6 +301,7 @@
 
   function renderThread(body) {
     var c = activeConvo;
+    var account = currentAccount();
     var ro = document.createElement('div');
     ro.className = 'snf-ib-ro';
     var note = document.createElement('span');
@@ -283,6 +353,11 @@
     threadMsgs.forEach(function (m) {
       var b = document.createElement('div');
       b.className = 'snf-ib-msg' + (m.mine ? ' snf-mine' : '');
+      var who = document.createElement('div');
+      who.className = 'snf-ib-who';
+      who.setAttribute('data-snf-user', '');
+      who.textContent = m.mine ? langT('Tú', 'You') + ' · ' + account.name : c.name;
+      b.appendChild(who);
       if (m.photo) {
         var img = document.createElement('img');
         img.src = m.photo;
@@ -307,12 +382,30 @@
   }
 
   function render() {
+    renderInbox();
+    if (SNF.api.fallback) SNF.api.fallback.notice(document.getElementById('snf-inbox-sheet'), inboxPaths.concat(['/api/messages']));
+  }
+  function renderInbox() {
     var sheet = document.getElementById('snf-inbox-sheet');
     if (!sheet) return;
     var title = sheet.querySelector('#snf-ib-title');
     var backBtn = sheet.querySelector('#snf-ib-back');
     var bar = sheet.querySelector('#snf-ib-bar');
     var body = sheet.querySelector('#snf-ib-body');
+    var accountBar = sheet.querySelector('#snf-ib-account');
+    var account = currentAccount();
+    sheet.style.setProperty('--snf-ib-account', account.color);
+    if (accountBar) {
+      accountBar.style.display = activeConvo ? 'flex' : 'none';
+      accountBar.textContent = '';
+      var dot = document.createElement('span');
+      dot.className = 'snf-ib-account-dot';
+      var label = document.createElement('span');
+      label.setAttribute('data-snf-user', '');
+      label.textContent = langT('Cuenta:', 'Account:') + ' ' + account.name;
+      accountBar.appendChild(dot);
+      accountBar.appendChild(label);
+    }
 
     if (activeConvo) {
       title.textContent = activeConvo.name;
@@ -351,7 +444,8 @@
 
       var av = document.createElement('div');
       av.className = 'snf-ib-av' + (c.online ? ' snf-on' : '');
-      if (c.avatar) av.style.backgroundImage = 'url("' + String(c.avatar).replace(/"/g, '') + '")';
+      if (SNF.api && SNF.api.photos) SNF.api.photos.render(av, c.userId, c.avatar);
+      else if (c.avatar) av.style.backgroundImage = 'url("' + String(c.avatar).replace(/"/g, '') + '")';
 
       var meta = document.createElement('div');
       meta.className = 'snf-ib-meta';
@@ -459,7 +553,12 @@
     body.id = 'snf-ib-body';
     body.className = 'snf-ib-body';
 
+    var accountBar = document.createElement('div');
+    accountBar.id = 'snf-ib-account';
+    accountBar.className = 'snf-ib-account';
+    accountBar.style.display = 'none';
     sheet.appendChild(head);
+    sheet.appendChild(accountBar);
     sheet.appendChild(bar);
     sheet.appendChild(body);
     document.documentElement.appendChild(sheet);
@@ -471,6 +570,30 @@
       if (found) openThread(found);
     }
   }
+
+  var inboxLang = SNF.lang ? SNF.lang() : '';
+  if (SNF.onTick) SNF.onTick(function () {
+    var now = SNF.lang ? SNF.lang() : '';
+    if (now !== inboxLang) {
+      inboxLang = now;
+      if (document.getElementById('snf-inbox-sheet')) render();
+    }
+  });
+
+  if (SNF.api.onHealth) SNF.api.onHealth(function () {
+    if (!document.getElementById('snf-inbox-sheet')) return;
+    if (SNF.api.safeMode()) {
+      if (activeConvo) threadFromPage(activeConvo);
+      else inboxFromPage();
+      return;
+    }
+    if (activeConvo) {
+      if (fb(inboxPaths.concat(['/api/messages']))) threadFromPage(activeConvo);
+      else render();
+    } else if (fb(inboxPaths)) inboxFromPage();
+    else if (statusMsg === 'Mostrando contenido de la página') loadInbox(true);
+    else render();
+  });
 
   SNF.addPanelItem('Bandeja rápida', function () { openSheet(); }, { id: 'inbox', top: true, accent: true });
   SNF.inbox = { open: openSheet, close: closeSheet };

@@ -107,7 +107,21 @@
   }
   installGeo();
 
+  function locationApiBlocked() {
+    if (!SNF.api || !SNF.api.safeMode || SNF.api.safeMode()) return true;
+    return false;
+  }
   function applyApiLocation(lat, lng, label, isRestore) {
+    if (SNF.api && SNF.api.fallback) {
+      if (SNF.api.safeMode()) {
+        SNF.toast('Modo seguro activado: solo funciones visuales.');
+        return Promise.resolve(false);
+      }
+      if (SNF.api.unavailable('PUT', '/api/visitor/current/location')) {
+        SNF.toast('La API cambió; usando la página');
+        return Promise.resolve(false);
+      }
+    }
     if (!SNF.api) { SNF.toast('API compartida no disponible'); return Promise.resolve(false); }
     var elapsed = Date.now() - (state.lastApiPutAt || 0);
     if (elapsed < API_COOLDOWN_MS) {
@@ -278,6 +292,10 @@
 
   function search(q, box) {
     box.innerHTML = '<div class="snf-loc-sub">Buscando…</div>';
+    if (!SNF.api || (SNF.api.safeMode && SNF.api.safeMode())) {
+      box.textContent = SNF.lang && SNF.lang() === 'en' ? 'Safe mode is on: visual features only.' : 'Modo seguro activado: solo funciones visuales.';
+      return;
+    }
     var raw = '[]';
     try { if (SNF.bridge && SNF.bridge.geocode) raw = SNF.bridge.geocode(q); } catch (e) {}
     var rows = [];
