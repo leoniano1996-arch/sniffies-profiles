@@ -2,7 +2,7 @@
 // @name         Modo compacto
 // @summary      Reduce el alto de las filas de chat.
 // @description  Activa la clase snf-compact en <html>, que reduce padding y avatar de las filas. Usa SNF.onTick y el ajuste compact. Depende de Núcleo.
-// @version      1.3.8
+// @version      1.4.5
 // ==/UserScript==
 (function () {
   'use strict';

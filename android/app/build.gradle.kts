@@ -12,12 +12,13 @@ android {
         applicationId = "com.sniffies.profiles"
         minSdk = 26
         targetSdk = 35
-        versionCode = 15
-        versionName = "1.4.4"
+        versionCode = 16
+        versionName = "1.4.5"
     }
 
     buildFeatures {
         viewBinding = true
+        buildConfig = true
     }
 
     compileOptions {

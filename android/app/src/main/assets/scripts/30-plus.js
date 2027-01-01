@@ -2,7 +2,7 @@
 // @name         Avisos de Plus
 // @summary      Añade una × para cerrar diálogos de Plus, upgrade o premium sin alterar su posición.
 // @description  Busca diálogos y modales cuyo texto menciona plus, upgrade, premium o suscripción, y si son pequeños les pone un botón × que los oculta. Respeta position:fixed/absolute. Usa SNF.onTick y el ajuste upsell. Depende de Núcleo.
-// @version      1.3.8
+// @version      1.4.5
 // ==/UserScript==
 (function () {
   'use strict';

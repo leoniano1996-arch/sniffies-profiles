@@ -2,7 +2,7 @@
 // @name         Barra de filtros
 // @summary      Muestra los filtros de la app en la lista de chats y en la hoja de filtros de Sniffies.
 // @description  Barra compacta arriba de la lista de chats (/chat) con búsqueda en vivo (muestra coincidencias) y chips «Ocultar chateados» y «Lista negra». Sección «Filtros de la app» al inicio de app-upper-nav-layer-panel. Depende de Núcleo.
-// @version      1.3.8
+// @version      1.4.5
 // ==/UserScript==
 (function () {
   'use strict';

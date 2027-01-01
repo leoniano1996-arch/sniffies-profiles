@@ -183,8 +183,9 @@ class ScriptEditorActivity : AppCompatActivity() {
             val err = syntaxErrors[script.id]
             text = (if (script.core) UiLang.t(this@ScriptEditorActivity, "Núcleo · siempre activo", "Core · always on") else if (script.enabled) UiLang.t(this@ScriptEditorActivity, "Activo", "Enabled") else UiLang.t(this@ScriptEditorActivity, "Desactivado", "Disabled")) +
                 (if (script.imported) UiLang.t(this@ScriptEditorActivity, " · Importado", " · Imported") else if (script.bundled) UiLang.t(this@ScriptEditorActivity, " · incluido", " · bundled") else UiLang.t(this@ScriptEditorActivity, " · añadido", " · added")) +
-                (if (err != null) " · ERROR: $err" else "")
-            setTextColor(Color.parseColor(if (err != null) "#ff6b6b" else "#b8bcc8"))
+                (if (err != null) " · ERROR: $err" else "") +
+                (if (script.id in ScriptStore.updatesAvailable(this@ScriptEditorActivity)) UiLang.t(this@ScriptEditorActivity, " · Actualización disponible · Restaurar", " · Update available · Restore") else "")
+            setTextColor(Color.parseColor(if (err != null) "#ff6b6b" else if (script.id in ScriptStore.updatesAvailable(this@ScriptEditorActivity)) "#e6c98a" else "#b8bcc8"))
             textSize = 12f
         })
         row.addView(label, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))

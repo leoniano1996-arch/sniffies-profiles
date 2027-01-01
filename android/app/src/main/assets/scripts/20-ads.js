@@ -2,7 +2,7 @@
 // @name         Anuncios
 // @summary      Oculta anuncios y banners promocionales respetando el interruptor y sin romper la interfaz.
 // @description  Modo suave (por defecto): oculta solo el elemento de anuncio y un envoltorio pequeño cuyo único hijo es ese anuncio. Al desactivar, restaura todo (incluidos los banners promocionales y Sniffies Gear). Ajuste ads y adsMode en snf.settings.v1. Depende de Núcleo.
-// @version      1.3.8
+// @version      1.4.5
 // ==/UserScript==
 (function () {
   'use strict';

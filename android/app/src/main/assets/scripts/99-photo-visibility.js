@@ -2,7 +2,7 @@
 // @name         Foto en el chat
 // @summary      Añade «Ocultar mi foto» y «Mostrar mi foto» en el chat, usando la acción propia del sitio.
 // @description  Coloca iconos compactos en app-info-window-upper-controls, junto al pin y al video, y entradas al inicio del menú de tres puntos (profileOptionsContainer). Pulsa los controles nativos hideAllPhotosButton / unhideAllPhotosButton. No guarda estado local. Se reengancha en cambios de ruta. Depende de Núcleo.
-// @version      1.3.8
+// @version      1.4.5
 // ==/UserScript==
 (function () {
   'use strict';

@@ -2,7 +2,7 @@
 // @name         API compartida
 // @summary      Cliente interno seguro para los endpoints de Sniffies dentro del WebView con sesión iniciada.
 // @description  Aprende el host API del tráfico del propio sitio (lista blanca estricta de hosts y endpoints), observa fetch y XMLHttpRequest una sola vez sin leer ni exportar cookies, gestiona timeout, deduplicación, concurrencia máxima de 2, 401/205 y backoff en 403/429. Normaliza respuestas planas y anidadas y comparte el directorio de perfiles con Fijados, Favoritos, Chateados y Archivo. Depende de Núcleo.
-// @version      1.4.1
+// @version      1.4.5
 // ==/UserScript==
 (function () {
   'use strict';
@@ -103,11 +103,24 @@
     directory = {};
   }
 
+  // 1.4.5: accept uswapi, uswapi2, uswapi3... and regional *.api.sniffies.com hosts.
+  var API_HOST_PATTERNS = [
+    /^uswapi\d*\.sniffies\.com$/,
+    /^(?:[a-z0-9-]+\.)?api\d*\.sniffies\.com$/,
+    /^[a-z0-9-]+\.api\.sniffies\.com$/
+  ];
+  function isApiHostName(h) {
+    h = String(h || '').toLowerCase();
+    if (ALLOWED_HOSTS[h]) return true;
+    for (var i = 0; i < API_HOST_PATTERNS.length; i++) if (API_HOST_PATTERNS[i].test(h)) return true;
+    return false;
+  }
+
   function isAllowedHostUrl(raw) {
     try {
       var u = new URL(raw, location.origin);
       if (LOCAL && u.origin === location.origin) return u.origin;
-      if (u.protocol === 'https:' && ALLOWED_HOSTS[u.hostname.toLowerCase()]) return u.origin;
+      if (u.protocol === 'https:' && isApiHostName(u.hostname)) return u.origin;
     } catch (e) {}
     return '';
   }

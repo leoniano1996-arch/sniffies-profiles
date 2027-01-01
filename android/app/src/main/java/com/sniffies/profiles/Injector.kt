@@ -157,6 +157,8 @@ object AdBlock {
     fun isAdHost(host: String): Boolean {
         val h = host.lowercase()
         if (h == "maps.sniffies.com" || h.endsWith(".sniffiesassets.com")) return false
+        // 1.4.5: never treat Sniffies API hosts (uswapi, uswapi2, *.api.sniffies.com) as ads.
+        if (h.endsWith(".sniffies.com") && (Regex("^uswapi\\d*\\.sniffies\\.com$").matches(h) || h == "api.sniffies.com" || h.contains(".api.") || Regex("^api\\d+\\.sniffies\\.com$").matches(h))) return false
         if (h.contains("maps.") && h.endsWith("sniffies.com")) return false
         return suffixes.any { h == it || h.endsWith(".$it") }
     }

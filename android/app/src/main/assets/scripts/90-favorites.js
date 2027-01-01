@@ -2,7 +2,7 @@
 // @name         Favoritos
 // @summary      Guarda perfiles con ♥ aunque todavía no hayas chateado con ellos.
 // @description  Pone un botón ♥ en filas de chat, en la vista de perfil, en tarjetas y en el popup del mapa. Guarda id, nombre, avatar y fecha en snf.favorites.v1 (compartida entre sesiones). Reemplaza la pestaña Plus de la barra inferior por ♥ Favoritos. Registra la hoja para el botón Atrás. Depende de Núcleo.
-// @version      1.3.8
+// @version      1.4.5
 // ==/UserScript==
 (function () {
   'use strict';

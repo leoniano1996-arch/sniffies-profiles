@@ -145,12 +145,14 @@ object ScriptStore {
             val code = bundledCode(context, b.file)
             val meta = parseHeader(code)
             val saved = savedBundled[b.id]
-            val edited = saved?.optBoolean("edited", false) == true
+            val savedCode = saved?.optString("code", code) ?: code
+            // 1.4.5: "edited" only counts when the saved copy really differs from the bundled one.
+            val edited = saved?.optBoolean("edited", false) == true && savedCode != code
             stored.add(
                 Stored(
                     id = b.id,
                     name = b.name,
-                    code = if (edited) saved?.optString("code", code) ?: code else code,
+                    code = if (edited) savedCode else code,
                     enabled = saved?.optBoolean("enabled", b.enabled) ?: b.enabled,
                     summary = saved?.optString("summary")?.takeIf { it.isNotBlank() } ?: meta.summary.orEmpty(),
                     description = saved?.optString("description")?.takeIf { it.isNotBlank() } ?: meta.description.orEmpty(),
@@ -172,6 +174,7 @@ object ScriptStore {
         migrate142(context)
         migrate143(context)
         migrate144(context)
+        migrate145(context)
 
         if (!migrated) {
             val legacy = legacyFile(context)
@@ -270,7 +273,7 @@ object ScriptStore {
             it.enabled = if (it.id == MAIN_ID) true else enabled
             it.summary = summary
             it.description = description
-            it.edited = true
+            it.edited = if (it.bundled) code != bundledCodeFor(context, id) else true
             val meta = parseHeader(code)
             if (it.version.isBlank()) it.version = meta.version ?: "1"
         }
@@ -579,6 +582,92 @@ object ScriptStore {
         }
         persist(context)
         prefs(context).edit().putBoolean("migrated144", true).apply()
+    }
+
+
+    private fun bundledCodeFor(context: Context, id: String): String? {
+        val b = bundledList(context).firstOrNull { it.id == id } ?: return null
+        return runCatching { bundledCode(context, b.file) }.getOrNull()
+    }
+
+    private var shippedCache: Map<String, Set<String>>? = null
+
+    /** Hashes (Integer.toHexString of String.hashCode) of every bundled script as shipped in earlier versions. */
+    private fun shippedHashes(context: Context): Map<String, Set<String>> {
+        shippedCache?.let { return it }
+        val map = HashMap<String, MutableSet<String>>()
+        runCatching {
+            val o = JSONObject(asset(context, "scripts/bundled-hashes.json"))
+            o.keys().forEach { id ->
+                val arr = o.optJSONArray(id) ?: JSONArray()
+                val set = HashSet<String>()
+                for (i in 0 until arr.length()) set.add(arr.getString(i))
+                map[id] = set
+            }
+        }
+        shippedCache = map
+        return map
+    }
+
+    private fun applyBundled(context: Context, s: Stored, b: Bundled) {
+        val code = bundledCode(context, b.file)
+        val meta = parseHeader(code)
+        s.code = code
+        s.summary = meta.summary ?: s.summary
+        s.description = meta.description ?: s.description
+        s.version = meta.version ?: s.version
+        s.edited = false
+    }
+
+    /**
+     * 1.4.5: on every app versionCode change, refresh every bundled script unless the user really edited it.
+     * A stored copy is replaced when it was never edited, when it equals the current bundled copy, or when it
+     * equals any copy shipped in an earlier version (even if it was flagged edited). A genuinely edited copy is
+     * kept and reported as "Actualización disponible" until the user restores it.
+     */
+    private fun migrate145(context: Context) {
+        val current = BuildConfig.VERSION_CODE
+        val seen = prefs(context).getInt("bundledVersionCode145", -1)
+        if (seen == current) return
+        val shipped = shippedHashes(context)
+        val bundledById = bundledList(context).associateBy { it.id }
+        stored.filter { it.bundled }.forEach { s ->
+            val b = bundledById[s.id] ?: return@forEach
+            runCatching {
+                val bundled = bundledCode(context, b.file)
+                val untouched = !s.edited || s.code == bundled || shipped[s.id]?.contains(hash(s.code)) == true
+                if (untouched) applyBundled(context, s, b)
+            }
+        }
+        persist(context)
+        prefs(context).edit().putInt("bundledVersionCode145", current).apply()
+    }
+
+    /** Bundled scripts the user edited whose saved copy differs from the current bundled copy. */
+    @Synchronized
+    fun updatesAvailable(context: Context): Set<String> {
+        load(context)
+        val out = HashSet<String>()
+        stored.filter { it.bundled && it.edited }.forEach { s ->
+            val bundled = bundledCodeFor(context, s.id)
+            if (bundled != null && bundled != s.code) out.add(s.id)
+        }
+        return out
+    }
+
+    /** Restores every bundled script to the copy shipped with this app. Imported and user-added scripts and settings stay. */
+    @Synchronized
+    fun restoreAllBundled(context: Context): Int {
+        load(context)
+        val bundledById = bundledList(context).associateBy { it.id }
+        var n = 0
+        stored.filter { it.bundled }.forEach { s ->
+            bundledById[s.id]?.let { b ->
+                runCatching { applyBundled(context, s, b); n++ }
+            }
+        }
+        persist(context)
+        return n
     }
 
     private fun disableFullSuite(context: Context) {

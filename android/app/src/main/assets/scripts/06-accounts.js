@@ -2,7 +2,7 @@
 // @name         Cuentas
 // @summary      Muestra la cuenta activa en el panel del logo y permite cambiar, agregar y administrar cuentas.
 // @description  Agrega «Cuentas» al inicio del panel del logo. En Android usa las sesiones aisladas de la app. En iPhone guarda una lista local de cuentas y perfiles de Safari, y usa el cierre de sesión propio de Sniffies. No lee ni copia cookies.
-// @version      1.4.0
+// @version      1.4.5
 // ==/UserScript==
 (function () {
   'use strict';

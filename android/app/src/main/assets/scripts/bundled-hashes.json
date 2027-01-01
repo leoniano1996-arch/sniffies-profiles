@@ -1,0 +1,132 @@
+{
+ "core": [
+  "36d5b8f",
+  "736d605c",
+  "85c1ee19",
+  "87caaac1",
+  "8cd0eeba",
+  "8d8db674",
+  "90cf31c8",
+  "9610409",
+  "cbe856be",
+  "d60fe73c",
+  "e093df84",
+  "e29e91b9",
+  "e4809423"
+ ],
+ "api": [
+  "145fdab",
+  "4ff31f5d",
+  "566ee099",
+  "c369e5af",
+  "dca8c661"
+ ],
+ "accounts": [
+  "7530c26"
+ ],
+ "pins": [
+  "20c0ca0",
+  "325d98f0",
+  "86eec8e5",
+  "8fa9f526",
+  "fa05008c"
+ ],
+ "ads": [
+  "1b84cc44",
+  "3f76a33a",
+  "405104c0",
+  "6919950c",
+  "753e3304",
+  "b3e216c5"
+ ],
+ "plus": [
+  "293b3a5e",
+  "a521dd3",
+  "fa799ecf"
+ ],
+ "zoom": [
+  "14ec5296",
+  "1b73f39a",
+  "56e7d2fc"
+ ],
+ "chatted": [
+  "30b9a91a",
+  "4b2a5809",
+  "8ea69e1e"
+ ],
+ "filter": [
+  "3a5ca5a2",
+  "8e6f941e",
+  "bc3a4bc8"
+ ],
+ "blacklist": [
+  "30dd802",
+  "43cdfcda",
+  "a8de8ed6"
+ ],
+ "compact": [
+  "1f39bc8f",
+  "63ae142d",
+  "bed15593"
+ ],
+ "filterbar": [
+  "1ef32c42",
+  "dd908b76"
+ ],
+ "favorites": [
+  "3ba9b46e",
+  "86cbc0a9",
+  "a2edee1d",
+  "a4e66599",
+  "c7535ae7",
+  "d2ae045b"
+ ],
+ "nearby": [
+  "1e54e9ac",
+  "beff2e7d",
+  "f20b2403"
+ ],
+ "inbox": [
+  "611d637f",
+  "855cf364",
+  "867cedb7",
+  "8bf0d93c",
+  "b894fe7f"
+ ],
+ "unified-inbox": [
+  "6735f0ec",
+  "f1af3699"
+ ],
+ "api-hub": [
+  "ae30a0b5"
+ ],
+ "tools": [
+  "3563f6cc",
+  "81921ad0",
+  "b8adda07",
+  "c10b1ed0"
+ ],
+ "archive": [
+  "1dbf664c",
+  "9e12004a",
+  "eeb110e2"
+ ],
+ "history": [
+  "620a5cd4",
+  "64401922",
+  "b73199d2"
+ ],
+ "locations": [
+  "129a7a8c",
+  "1c3875e6",
+  "8965f39b",
+  "8b599106",
+  "dfa8f0c2"
+ ],
+ "photo": [
+  "28c20669",
+  "827dee83",
+  "aef08384",
+  "d3e98213"
+ ]
+}

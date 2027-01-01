@@ -64,12 +64,15 @@ class DiagActivity : AppCompatActivity() {
     private fun renderBase() {
         val pkg = runCatching { WebViewCompat.getCurrentWebViewPackage(this) }.getOrNull()
         val sb = StringBuilder()
-        sb.append("Sniffies Profiles 1.4.0\n")
+        sb.append("Sniffies Profiles " + BuildConfig.VERSION_NAME + "\n")
         sb.append("WebView: ").append(pkg?.packageName ?: "?").append(" ").append(pkg?.versionName ?: "?").append('\n')
         sb.append("MULTI_PROFILE: ").append(WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)).append('\n')
         sb.append("DOCUMENT_START_SCRIPT: ").append(WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)).append('\n')
         sb.append(UiLang.t(this@DiagActivity, "Ruta de inyección: ", "Injection path: ")).append(Diag.injectionPath).append('\n')
         sb.append(UiLang.t(this@DiagActivity, "Modo seguro: ", "Safe mode: ")).append(ScriptStore.safeMode(this)).append('\n')
+        sb.append(UiLang.t(this@DiagActivity, "Modo seguro API: ", "API safe mode: ")).append(SafeMode.enabled(this)).append('\n')
+        val pending = ScriptStore.updatesAvailable(this)
+        sb.append(UiLang.t(this@DiagActivity, "Scripts incluidos con actualización pendiente: ", "Bundled scripts with pending update: ")).append(if (pending.isEmpty()) "0" else pending.sorted().joinToString(", ")).append('\n')
         sb.append("\nScripts:\n")
         ScriptStore.all(this).forEach { s ->
             sb.append("- ").append(s.name)

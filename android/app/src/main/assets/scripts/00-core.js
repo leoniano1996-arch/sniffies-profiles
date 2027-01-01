@@ -2,13 +2,13 @@
 // @name         Núcleo
 // @summary      Base común: API SNF, almacenamiento, puente, detección de filas y del mapa, panel desde el logo.
 // @description  Carga primero. Crea window.SNF para los demás scripts: almacenamiento (SNF.storage), ajustes compartidos, detección de filas de chat (SNF.onRow), captura del mapa (SNF.onMap), secciones del panel (SNF.addPanelItem / SNF.addPanelSection), pila de hojas para el botón Atrás, reubicación de botones flotantes al panel del logo y snfDiag(). El panel se abre solo desde el logo de Sniffies. Necesita document-start para enganchar el mapa antes de que se cree. Clave: snf.settings.v1.
-// @version      1.4.1
+// @version      1.4.5
 // ==/UserScript==
 (function () {
   'use strict';
   if (window.SNF && window.SNF.version) return;
 
-  var VERSION = '1.4.4';
+  var VERSION = '1.4.5';
   var HOST = location.hostname;
   var LOCAL = HOST === 'localhost' || HOST === '127.0.0.1';
   var REMOTE = /(^|\.)sniffies\.com$/.test(HOST);
@@ -1427,6 +1427,34 @@
     section.appendChild(note);
   }
 
+  function mountRestoreScripts() {
+    if (window.__SNF_IOS_BUNDLE__) return;
+    if (document.getElementById('snf-restore-scripts') || !document.getElementById('snf-panel')) return;
+    var B = SNF.bridge;
+    if (!B || typeof B.restoreBundledScripts !== 'function') return;
+    var section = document.getElementById('snf-diagnostic-toggle');
+    section = section ? section.parentNode : null;
+    if (!section) return;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'snf-restore-scripts';
+    btn.className = 'snf-panel-item';
+    btn.style.cssText = 'display:block;width:100%;min-height:44px;margin-top:6px;text-align:left;border:1px solid rgba(230,201,138,.35);border-radius:10px;background:transparent;color:#e6c98a;font:14px Roboto,sans-serif;padding:8px 12px;cursor:pointer';
+    var pending = [];
+    try { pending = JSON.parse(B.bundledUpdates ? B.bundledUpdates() : '[]') || []; } catch (e) {}
+    var en = SNF.lang && SNF.lang() === 'en';
+    btn.textContent = (en ? 'Restore original scripts' : 'Restaurar scripts originales') + (pending.length ? (en ? ' · Update available' : ' · Actualización disponible') : '');
+    btn.onclick = function () {
+      var english = SNF.lang && SNF.lang() === 'en';
+      var msg = english
+        ? 'Restore all bundled scripts to the versions included in this app? Imported scripts and your settings are kept.'
+        : '¿Restaurar todos los scripts incluidos a las versiones que trae esta app? Se conservan los scripts importados y tus ajustes.';
+      if (!window.confirm(msg)) return;
+      try { B.restoreBundledScripts(); } catch (e) {}
+    };
+    section.appendChild(btn);
+  }
+
   function applySafeArea() {
     var root = document.documentElement;
     var top = 0;
@@ -1448,7 +1476,7 @@
     }
   }
 
-  SNF.onTick(function () { hookLogo(); relocateFloatingControls(); fillViewport(); mountDiagnostic(); applySafeArea(); });
+  SNF.onTick(function () { hookLogo(); relocateFloatingControls(); fillViewport(); mountDiagnostic(); mountRestoreScripts(); applySafeArea(); });
 
   var OWN_UI = '#snf-panel,#snf-nearby-sheet,#snf-inbox-sheet,#snf-fav-sheet,#snf-loc-sheet,#snf-filterbar,#snf-app-filters,#snf-native-spacing-host,#snf-detector-btn';
 

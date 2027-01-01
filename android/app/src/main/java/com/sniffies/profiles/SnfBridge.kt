@@ -83,6 +83,17 @@ class SnfBridge(
     @JavascriptInterface
     fun put(key: String, json: String) = store.put(scopeFor(key), key, json)
 
+    /** 1.4.5: restores every bundled script to the version shipped with the app. Imported scripts and settings stay. */
+    @JavascriptInterface
+    fun restoreBundledScripts(): Int {
+        val n = ScriptStore.restoreAllBundled(context)
+        main.post { LiveSessions.reload() }
+        return n
+    }
+
+    @JavascriptInterface
+    fun bundledUpdates(): String = org.json.JSONArray(ScriptStore.updatesAvailable(context).sorted()).toString()
+
     @JavascriptInterface
     fun isSafeMode(): Boolean = SafeMode.enabled(context)
 

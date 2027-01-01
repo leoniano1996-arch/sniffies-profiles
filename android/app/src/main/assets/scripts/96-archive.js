@@ -2,7 +2,7 @@
 // @name         Archivo de chats
 // @summary      Guarda una copia local de los mensajes de chat que llegan a esta sesión.
 // @description  Suscrito a API compartida (sin duplicar ganchos de red). Guarda conversaciones con IDs, nombres y marcas de tiempo reales en snf.archive.v1 y los muestra en el panel. Depende de Núcleo y API compartida.
-// @version      1.3.8
+// @version      1.4.5
 // ==/UserScript==
 (function () {
   'use strict';
